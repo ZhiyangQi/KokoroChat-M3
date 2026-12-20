@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% from "_state.html" import form_badge, proc_badge, tp_badge %}
+{% block title %}{{ s.id }}{% endblock %}
+{% block content %}
+{% if s.proc_status in ('uploaded', 'processing') %}<script>setTimeout(() => location.reload(), 4000)</script>{% endif %}
+<p class="small"><a href="/s">← 進捗一覧</a></p>
+<h1>ケース {{ s.case_id }}・セッション {{ s.session_no }}</h1>
+<div class="grid2">
+  <div class="card">
+    <h2>概要</h2>
+    <div class="kv">
+      <span class="k">クライエント役</span><span>{{ s.client_id }}</span>
+      <span class="k">カウンセラー</span><span>{{ s.counselor_id }}</span>
+      <span class="k">シナリオ</span><span>{% set sc = scenario(s.scenario_no) %}{% if sc %}<a href="/s/scenario/{{ sc.no }}">No.{{ sc.no }}</a>　{{ sc.topic_label or sc.topic }}・{{ sc.age }}{% else %}{{ s.scenario_no or '—' }}{% endif %}</span>
+      <span class="k">予定日時</span><span>{{ s.scheduled_at|dt(True) }}{% if messages_on() %}　<a class="small" href="/m/{{ s.case_id }}">メッセージ</a>{% endif %}</span>
+      <span class="k">状態</span><span>{{ status_label(s) }}</span>
+      <span class="k">対話の時間</span><span>{{ call_span(s) }} <span class="small muted">（2人がそろっていた時間）</span></span>
+      <span class="k">録画処理</span><span>{{ proc_badge(s.proc_status) }} <span class="small muted">{{ s.proc_message or '' }}</span></span>
+      <span class="k">処理にかかった時間</span><span>{{ proc_span(s) }}</span>
+      <span class="k">録画の長さ</span><span>{{ s.duration|sec }}</span>
+      <span class="k">① 期限</span><span>{{ s.due_at|dt }}{% if v.overdue %} <span class="badge err">期限超過</span>{% endif %}</span>
+      {% if s.session_no >= 2 %}<span class="k">前回のふりかえり</span><span class="small">入室前の表示（{{ recap_sec }}秒）：クライエント役 {{ s.recap_seen_client|dt if s.recap_seen_client else '—' }}・カウンセラー {{ s.recap_seen_counselor|dt if s.recap_seen_counselor else '—' }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <h2>進捗</h2>
+    <div class="kv">
+      {# time on ② / ③: researchers only (researcher's decision, 2026-12-06) #}
+      <span class="k">② アンケート</span><span>{{ form_badge(v.form_client, v.form_open) }}{% if user.role == 'researcher' and form_spent(s, 'client') %} <span class="small muted">（{{ form_spent(s, 'client') }}）</span>{% endif %}</span>
+      <span class="k">③ 記入</span><span>{{ form_badge(v.form_counselor, v.form_open) }}{% if user.role == 'researcher' and form_spent(s, 'counselor') %} <span class="small muted">（{{ form_spent(s, 'counselor') }}）</span>{% endif %}</span>
+      {% if user.role == 'researcher' and kpred_text(s) %}<span class="k">④ 状態の推測</span><span>{{ kpred_text(s) }}{% if s.proc_status == 'ready' %} <a class="small" href="/k/s/{{ s.id }}/kpred">プレビュー</a>{% endif %}</span>{% endif %}
+      <span class="k">① 時点評価</span><span>{{ tp_badge(v) }}{% if tp_spent is not none and tp_spent > 0 %} <span class="small muted">（ページを開いていた時間 約{{ (tp_spent / 60)|round|int }}分）</span>{% endif %}</span>
+    </div>
+    {% if user.role in ('vendor', 'researcher') %}<p style="margin:14px 0 0"><a class="btn ghost sm" href="/a/session/{{ s.id }}">評価データを見る</a>
+      {% if media.video %}<a class="btn ghost sm" href="/media/{{ s.id }}/video" target="_blank">録画を開く</a>{% endif %}</p>{% endif %}
+  </div>
+</div>
+
+{% if live_enabled %}
+<div class="card" id="live">
+  <h2>オンラインセッション（通話と録画）</h2>
+  <p class="small muted" style="margin-top:0">この回のクライエント役とカウンセラーは、予定時刻の60分前から、それぞれのマイページの「通話に参加」で入室できます。2人がそろっている間だけ録画され（1人につき1つの MP4）、どちらかが退出すると止まります。再び2人がそろうと、新しいファイルで録画が再開します（状態を「実施済み」にすると入室できなくなります）。</p>
+  <div id="live-status" class="small">読み込み中…</div>
+  {% if s.live_segments %}
+  <div class="small" style="margin-top:8px">
+    録画の区間：{{ s.live_segments|length }}{% if s.live_processed %}　／　① 用に処理済み：{{ s.live_processed.tags|length }}（{{ s.live_processed.at|dt }}、{{ s.live_processed.utterances }} 発話）{% endif %}
+    {% if s.live_segments|selectattr('ref_error')|list %}　<span class="badge">部屋全体の音声は録音できませんでした（時刻のずれ ±1秒程度）</span>{% endif %}
+    {% if s.live_note %}<br><span class="badge todo">{{ s.live_note }}</span>{% endif %}
+    {% if vq_text(s.vq_client) or vq_text(s.vq_counselor) %}<br>録画中の画質：クライエント役 {{ vq_text(s.vq_client) or '—' }}<br>　　　　　　　カウンセラー {{ vq_text(s.vq_counselor) or '—' }}{% endif %}
+  </div>
+  <form method="post" action="/s/session/{{ s.id }}/process_live" style="margin-top:8px" onsubmit="return confirm('通話の録画から、① 用の録画と文字起こしを作り直します。よろしいですか？')">
+    <button class="btn ghost sm">録画を処理する（① 用の録画と文字起こしを作る）</button>
+    <span class="small muted">通常は通話が終わると自動で処理されます</span>
+  </form>
+  {% if s.live_processed and s.live_processed.left_out %}<p class="small" style="margin:8px 0 0"><span class="badge">やり直し前の区間</span>
+    {{ s.live_processed.left_out|length }} 区間は、{{ gap_min }}分以上あいた前の録画（やり直す前の分）とみなし、① 用の録画には含めていません。</p>{% endif %}
+  {% if proc_stale(s) %}<p class="flash err small" style="margin:8px 0 0">処理が止まっている可能性があります。「録画を処理する」を押して、やり直してください。</p>{% endif %}
+  {% if s.proc_status == 'short' %}<div class="note" style="margin-top:10px">
+    <b>録画が短いため、① はまだ開いていません。</b>{% if user.role == 'researcher' %}通信の不具合などで途中で終わった場合は「録画を破棄する」を押し、同じ URL から最初からやり直してもらってください。{% endif %}
+  </div>{% endif %}
+  {% if s.status == 'scheduled' and user.role == 'researcher' %}<form method="post" action="/s/session/{{ s.id }}/discard" class="js-wait" style="margin-top:10px"
+    data-title="{{ s.id }} の録画をすべて破棄しますか？"
+    data-body="通信の不具合などで、きちんと行えなかったときに使います。&#10;この回の録画と文字起こしをすべて削除し、まだ行っていない状態に戻します（ファイルは7日間は復元できます）。② ③ の回答は残ります。&#10;2人は同じ URL から、最初からやり直せます。破棄したことは、運営から2人にお伝えください。"
+    data-ok="破棄する"><button class="btn sm ghost">この回の録画を破棄する（やり直し）</button>
+    <span class="small muted">きちんと行えなかった回を、最初からやり直すとき</span></form>{% endif %}
+  {% endif %}
+  <div class="tablewrap" style="margin-top:10px"><table class="list"><thead><tr><th>録画ファイル</th><th>大きさ</th><th>更新</th><th></th></tr></thead><tbody id="live-files"><tr><td colspan="4" class="muted">—</td></tr></tbody></table></div>
+</div>
+<script>
+(async function () {
+  const SID = {{ s.id|tojson }};
+  async function load() {
+    try {
+      const r = await fetch('/api/room/' + SID + '/status'); const j = await r.json();
+      const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+      const who = j.participants.map(p => `${esc(p.name)}（${esc(p.identity)}）`).join('、') || 'なし';
+      document.getElementById('live-status').innerHTML = `入室中：<b>${who}</b>　／　録画中：<b>${j.recordings ?? j.recording_tracks}</b>` +
+        (j.recording ? '' : '　<span class="badge err">録画の設定がありません</span>') + (j.error ? `　<span class="badge err">${esc(j.error)}</span>` : '');
+      const fmt = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB';
+      document.getElementById('live-files').innerHTML = j.files.length ? j.files.map(f =>
+        `<tr><td class="small">${esc(f.name.split('/').pop())}</td><td class="num">${fmt(f.size)}</td><td class="small">${(f.updated || '').replace('T', ' ').slice(0, 19)}</td>
+         <td><a class="btn sm ghost" href="${f.url}" target="_blank" rel="noopener">開く</a></td></tr>`).join('')
+        : '<tr><td colspan="4" class="muted">まだありません</td></tr>';
+    } catch (e) { document.getElementById('live-status').textContent = '状態を取得できませんでした'; }
+  }
+  load(); setInterval(load, 15000);
+})();
+</script>
+{% endif %}
+
+{% if s.session_no < 3 and (s.recap or s.status == 'done') %}{% set rc = s.recap or {} %}
+<div class="card" id="recap">
+  <h2>前回のふりかえり（AI 要約・クライエント役用）</h2>
+  <p class="small" style="margin-top:0">状態：{% if rc.status == 'published' %}<span class="badge ok">公開中</span> <span class="muted">{{ rc.published_at|dt }}（{{ '自動' if rc.published_by == 'auto' else rc.published_by }}）{% if rc.edited %}・編集あり{% endif %}</span>
+    {% elif rc.status == 'draft' %}<span class="badge">非公開</span>
+    {% elif rc.status == 'generating' %}<span class="badge info">AI が作成中</span> <span class="muted">1〜2分後に再読み込みしてください</span>
+    {% elif rc.status == 'error' %}<span class="badge err">作成に失敗しました</span> <span class="muted">{{ rc.error }}</span>
+    {% else %}<span class="badge">まだありません</span>{% endif %}</p>
+  <p class="small muted">セッション{{ s.session_no + 1 }}の前に、<b>クライエント役だけ</b>に表示されます（マイページと、入室前の画面。カウンセラーには表示されません）。AI{% if rc.model %}（{{ rc.model }}）{% endif %}が文字起こしから作り、<b>自動で公開</b>されます（AI が作ったもので、参考程度に読むよう書いてあります）。誤りに気づいたときは、ここで直すか、非公開にできます。「■」で始まる行は見出し、ほかの行は箇条書きになります。</p>
+  {% if user.role == 'researcher' %}
+  <form method="post" action="/s/session/{{ s.id }}/recap">
+    <textarea name="text" rows="20" style="width:100%;font-size:14px;line-height:1.6">{{ rc.text or '' }}</textarea>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      {% if rc.status == 'published' %}<button class="btn" name="action" value="publish">更新する（公開中のまま）</button>
+      <button class="btn ghost" name="action" value="unpublish">非公開に戻す</button>
+      {% else %}<button class="btn" name="action" value="publish">公開する</button>
+      <button class="btn ghost" name="action" value="save">下書きとして保存</button>{% endif %}
+    </div>
+  </form>
+  {% if media.transcript %}<form method="post" action="/s/session/{{ s.id }}/recap/remake" style="margin-top:8px" onsubmit="return confirm('AI で要約を作り直します。いまの内容（編集した部分も）は置き換わり、できあがると自動で公開されます。よろしいですか？')">
+    <button class="btn ghost sm">AI で作り直す</button></form>{% endif %}
+  {% if rc.edited and rc.draft %}<details class="help" style="margin-top:8px"><summary>AI の元の下書きを見る</summary><div class="recap-text" style="white-space:pre-wrap">{{ rc.draft }}</div></details>{% endif %}
+  {% elif rc.text %}<div class="recap-text" style="white-space:pre-wrap">{{ rc.text }}</div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card" id="up">
+  <h2>録画のアップロード</h2>
+  {% if has_tp %}
+    <p class="note small">クライエント役がすでに時点評価を始めているため、<b>同じ録画ファイルの差し替え</b>（再エンコードなど）のみ可能です。文字起こしと評価時点は変わりません。別の録画に変える必要がある場合は、先に ① を再開・削除してください（下の「再処理」）。</p>
+    <div class="row">
+      <input type="file" data-kind="video" accept="video/mp4,video/*">
+      <input type="text" id="up-reason" placeholder="差し替えの理由（必須）" style="flex:1;min-width:200px">
+      <button class="btn" type="button" id="up-go">差し替える</button>
+    </div>
+  {% else %}
+    <div class="kv" style="grid-template-columns:220px 1fr;gap:10px 12px">
+      <span class="k">録画（MP4）<b style="color:var(--accent)">必須</b></span>
+      <span><input type="file" data-kind="video" accept="video/mp4,video/*">{% if media.video %}<br><span class="small muted">現在：{{ media.video.orig_name }}（{{ media.video.uploaded_at|dt }}）</span>{% endif %}</span>
+      <span class="k">文字起こし</span>
+      <span><input type="file" data-kind="transcript" accept=".json,.csv,.vtt,.srt">{% if media.transcript %}<br><span class="small muted">現在：{{ media.transcript.orig_name }}</span>{% endif %}
+        <br><input type="text" id="up-co" placeholder="VTT の場合：Zoom 上のカウンセラーの表示名" value="{{ s.speaker_hint or '' }}" style="width:100%;margin-top:4px"></span>
+      <span class="k">話者別の音声：クライエント役</span>
+      <span><input type="file" data-kind="audio_client" accept="audio/*,.m4a">{% if media.audio_client %}<br><span class="small muted">現在：{{ media.audio_client.orig_name }}</span>{% endif %}</span>
+      <span class="k">話者別の音声：カウンセラー</span>
+      <span><input type="file" data-kind="audio_counselor" accept="audio/*,.m4a">{% if media.audio_counselor %}<br><span class="small muted">現在：{{ media.audio_counselor.orig_name }}</span>{% endif %}</span>
+    </div>
+    <p class="small muted">文字起こしは、①文字起こしファイル、②話者別の音声2つ（Zoom の「参加者ごとに個別のオーディオファイルを録音する」）の順で使います。
+      このサーバーの音声認識：{% if asr %}<b>{{ asr }}</b>{% else %}<b>なし</b>（文字起こしファイルが必要です）{% endif %}</p>
+    <button class="btn" type="button" id="up-go">アップロードして処理を開始</button>
+  {% endif %}
+  <div id="up-progress" class="small" style="margin-top:10px"></div>
+</div>
+<script>
+(function () {
+  const SID = {{ s.id|tojson }}, box = document.getElementById('up'), out = document.getElementById('up-progress');
+  const go = document.getElementById('up-go');
+  function videoDuration(file) {
+    return new Promise(res => {
+      const v = document.createElement('video'); v.preload = 'metadata';
+      const url = URL.createObjectURL(file);
+      v.onloadedmetadata = () => { const d = v.duration; URL.revokeObjectURL(url); res(isFinite(d) ? d : null); };
+      v.onerror = () => { URL.revokeObjectURL(url); res(null); };
+      v.src = url;
+    });
+  }
+  function put(t, file, bar) {
+    return new Promise((res, rej) => {
+      const x = new XMLHttpRequest();
+      x.open(t.method, t.url);
+      Object.entries(t.headers || {}).forEach(([k, v]) => x.setRequestHeader(k, v));
+      x.upload.onprogress = e => { if (e.lengthComputable) bar.value = e.loaded / e.total; };
+      x.onload = () => (x.status >= 200 && x.status < 300) ? res() : rej(new Error('HTTP ' + x.status));
+      x.onerror = () => rej(new Error('通信エラー'));
+      x.send(file);
+    });
+  }
+  go.addEventListener('click', async () => {
+    const picked = Array.from(box.querySelectorAll('input[type=file]')).filter(i => i.files.length).map(i => ({kind: i.dataset.kind, file: i.files[0]}));
+    if (!picked.length) return toast('ファイルを選んでください', true);
+    const reasonEl = document.getElementById('up-reason'), coEl = document.getElementById('up-co');
+    const reason = reasonEl ? reasonEl.value.trim() : '';
+    if (reasonEl && !reason) return toast('差し替えの理由を入力してください', true);
+    go.disabled = true; out.innerHTML = '';
+    try {
+      const init = await api('/s/session/' + SID + '/upload/init', {reason, files: picked.map(p => ({kind: p.kind, name: p.file.name, size: p.file.size}))});
+      const video = picked.find(p => p.kind === 'video');
+      const duration = video ? await videoDuration(video.file) : null;
+      for (const p of picked) {
+        const row = document.createElement('div');
+        row.innerHTML = `${p.file.name}（${(p.file.size / 1048576).toFixed(1)} MB） <progress max="1" value="0" style="width:200px;vertical-align:middle"></progress>`;
+        out.appendChild(row);
+        await put(init.targets[p.kind], p.file, row.querySelector('progress'));
+        row.insertAdjacentHTML('beforeend', ' <span class="badge ok">完了</span>');
+      }
+      out.insertAdjacentHTML('beforeend', '<div class="muted">処理しています…</div>');
+      const done = await api('/s/session/' + SID + '/upload/complete', {reason, duration, counselor_name: coEl ? coEl.value : '',
+        files: picked.map(p => ({kind: p.kind, name: p.file.name, size: p.file.size, path: init.targets[p.kind].name}))});
+      location.href = '/s/session/' + SID + '?msg=' + encodeURIComponent(done.message || 'アップロードしました');
+    } catch (e) {
+      toast(e.message, true); go.disabled = false;
+      out.insertAdjacentHTML('beforeend', `<div class="badge err">${e.message}</div>`);
+    }
+  });
+})();
+</script>
+
+<div class="grid2">
+  <div class="card">
+    <h2>日時・状態の変更</h2>
+    <form method="post" action="/s/session/{{ s.id }}/schedule" class="row">
+      <input type="datetime-local" name="scheduled_at" value="{{ (s.scheduled_at or '')[:16] }}">
+      <button class="btn sm">日時を保存</button>
+    </form>
+    <form method="post" action="/s/session/{{ s.id }}/status" class="row" style="margin-top:10px">
+      <select name="status">{% for k, lab in STATUS_LABEL.items() %}<option value="{{ k }}" {% if k == s.status %}selected{% endif %}>{{ lab }}</option>{% endfor %}</select>
+      <input type="text" name="reason" placeholder="理由（任意）" style="flex:1;min-width:120px">
+      <button class="btn sm">状態を保存</button>
+    </form>
+    <h3>担当カウンセラーの変更（ケース全体）</h3>
+    <form method="post" action="/s/case/{{ s.case_id }}/counselor" class="row">
+      <input type="hidden" name="sid" value="{{ s.id }}">
+      <select name="counselor_id">{% for k in counselors %}<option value="{{ k.id }}" {% if k.id == s.counselor_id %}selected{% endif %}>{{ k.id }}</option>{% endfor %}</select>
+      <input type="text" name="reason" placeholder="理由" style="flex:1;min-width:120px">
+      <button class="btn sm">変更</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>回答の再開</h2>
+    <p class="small muted" style="margin-top:0">提出済みの回答を、もう一度編集できる状態に戻します。①を再開すると、期限は最短でも今から{{ 24 }}時間後になります。</p>
+    <form method="post" action="/s/session/{{ s.id }}/reopen">
+      <select name="task" style="width:100%">
+        <option value="form_client">② クライエント役のセッション後アンケート</option>
+        <option value="form_counselor">③ カウンセラーの記入</option>
+        <option value="tp">① 時点評価</option>
+      </select>
+      <input type="text" name="reason" placeholder="理由（必須）" required style="width:100%;margin:8px 0">
+      <button class="btn sm warn">再開する</button>
+    </form>
+    <h3>リマインド</h3>
+    <form method="post" action="/s/session/{{ s.id }}/remind">
+      <div class="row"><label class="inline"><input type="radio" name="to" value="client" checked> クライエント役</label>
+      <label class="inline"><input type="radio" name="to" value="counselor"> カウンセラー</label></div>
+      <input type="text" name="message" placeholder="メッセージ（空欄なら定型文）" style="width:100%;margin:8px 0">
+      <button class="btn sm ghost">記録する</button>
+      <span class="small muted">※ 現在は記録のみ（メール送信は未接続）</span>
+    </form>
+  </div>
+</div>
+
+{% if media.video %}
+<div class="card">
+  <h2>再処理</h2>
+  <form method="post" action="/s/session/{{ s.id }}/reprocess" class="row">
+    <input type="text" name="counselor_name" placeholder="カウンセラーの表示名（VTT用・任意）" value="{{ s.speaker_hint or '' }}">
+    <label class="inline small"><input type="checkbox" name="confirm" value="yes"> この回の時点評価（選択・評価）を削除して作り直すことを確認しました</label>
+    <button class="btn sm warn">再処理</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>操作ログ</h2>
+  <div class="tablewrap"><table class="list">
+    <thead><tr><th>日時</th><th>操作者</th><th>操作</th><th>内容</th></tr></thead>
+    <tbody>{% for l in logs %}<tr><td class="small">{{ l.ts|dt }}</td><td>{{ l.actor }}</td><td>{{ l.action }}</td><td><pre class="log">{{ l.detail or '' }}</pre></td></tr>
+    {% else %}<tr><td colspan="4" class="muted">まだありません</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% include "_waitconfirm.html" %}
+{% endblock %}

@@ -1,0 +1,13 @@
+{% macro form_badge(st, open=True) -%}
+{% if st == 'done' %}<span class="badge ok">済</span>{% elif not open %}<span class="badge">—</span>{% elif st == 'draft' %}<span class="badge todo">途中</span>{% else %}<span class="badge todo">未</span>{% endif %}
+{%- endmacro %}
+{% macro proc_badge(p) -%}
+{% set cls = {'ready': 'ok', 'error': 'err', 'needs_transcript': 'err', 'short': 'err', 'processing': 'info', 'uploaded': 'info'}.get(p, '') %}
+<span class="badge {{ cls }}">{{ PROC_LABEL.get(p, p) }}</span>
+{%- endmacro %}
+{% macro tp_badge(v) -%}
+{% if v.tp == 'done' %}<span class="badge ok">提出済み</span>
+{% elif v.tp == 'absent' %}<span class="badge">対象外</span>
+{% elif v.tp == 'waiting' %}<span class="badge">録画待ち</span>
+{% else %}<span class="badge {{ 'err' if v.overdue else 'todo' }}">選択 {{ v.n_self }}/{{ N_SELF }}・評価 {{ v.n_rated }}/{{ v.n_fixed + N_SELF }}</span>{% endif %}
+{%- endmacro %}

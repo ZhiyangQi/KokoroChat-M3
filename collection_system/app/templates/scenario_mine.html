@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "_scenario.html" as S %}
+{% block title %}あなたのシナリオ{% endblock %}
+{% block content %}
+<h1>あなたのシナリオ</h1>
+{% if revised and pending %}
+<div class="note rolecue" style="margin-bottom:14px"><b>シナリオの内容を一部調整しました</b>（{{ revised.updated_at|dt }}）<br>
+  変更点：{{ revised.update_note }}<br>
+  下のシナリオをあらためてお読みになり、セッションでは更新後の内容で演じてください。お読みになったら「確認しました」を押してください。
+  <form method="post" action="/c/scenario/ack" style="margin-top:8px"><button class="btn sm">確認しました</button></form>
+</div>
+{% elif revised %}<p class="small muted" style="margin-top:-6px">{{ revised.updated_at|dt }} に内容を一部調整しました（変更点：{{ revised.update_note }}）</p>
+{% endif %}
+<div class="card">
+  {{ S.head(sc) }}
+  <p class="sc-intro" style="margin:8px 0 0">{{ sc.intro }}</p>
+  <p class="small muted" style="margin:8px 0 0">{{ at|dt }} に決まりました。
+    <a href="#" onclick="window.print(); return false" style="margin-left:8px">印刷する</a></p>
+</div>
+<div class="card">{{ S.sheet(sc) }}</div>
+<div class="card">{{ S.rules(rules, open=True) }}</div>
+{% endblock %}

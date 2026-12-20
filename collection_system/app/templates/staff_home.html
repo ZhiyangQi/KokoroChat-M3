@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "_state.html" import form_badge, proc_badge, tp_badge %}
+{% block title %}進捗一覧{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% block content %}
+<h1>進捗一覧</h1>
+<p class="small muted" style="margin-top:-8px">参加者と機材を確認するときは「<a href="/test-call">通話テスト</a>」（相手の ID を入れて入室。録画はされません）。</p>
+<div class="stats">
+  <div class="stat"><div class="v">{{ summary.active }}</div><div class="k">対象セッション（欠席・中止を除く）</div></div>
+  <div class="stat"><div class="v">{{ summary.form_client }}</div><div class="k">② クライエント役アンケート 提出済み</div></div>
+  <div class="stat"><div class="v">{{ summary.form_counselor }}</div><div class="k">③ カウンセラー記入 提出済み</div></div>
+  <div class="stat"><div class="v">{{ summary.tp }}</div><div class="k">① 時点評価 提出済み</div></div>
+  <div class="stat {{ 'alert' if summary.overdue }}"><div class="v">{{ summary.overdue }}</div><div class="k">① 期限超過</div></div>
+  <div class="stat {{ 'alert' if summary.attention }}"><div class="v">{{ summary.attention }}</div><div class="k">録画処理 要対応</div></div>
+  {% if user.role == 'researcher' %}<div class="stat kp"><div class="v">{{ summary.kpred_done }}<span class="small muted"> / {{ summary.kpred_total }}</span></div><div class="k">④ 状態の推測 提出済み（セッション1{% if not kpred_switch %}・未公開{% endif %}）</div></div>{% endif %}
+</div>
+{% if recap_todo %}<div class="note" style="margin-bottom:12px"><b>前回のふりかえり（AI 要約）が公開されていない回 {{ recap_todo|length }} 件</b>　次のセッションの前に、クライエント役には「準備中」と表示されます：
+  {% for r in recap_todo %}<a href="/s/session/{{ r.id }}#recap">{{ r.id }}</a><span class="small muted">（{{ {'draft': '非公開', 'error': '作成失敗', 'generating': '作成中', 'none': '未作成'}[r.state] }}{% if r.next %}・次回 {{ r.next|dt }}{% endif %}）</span>{{ '、' if not loop.last }}{% endfor %}</div>{% endif %}
+<div class="row" style="display:flex;gap:14px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+  <input type="text" id="filter" placeholder="ケース・ID で絞り込み" style="width:240px">
+  <label class="inline small"><input type="checkbox" id="onlyTodo"> 未完了・要対応のみ</label>
+</div>
+<div class="tablewrap">
+<table class="list" id="tbl">
+  <thead><tr>
+    <th>ケース</th><th>回</th><th><button type="button" class="thsort" id="sortAt" title="予定日時で並べ替え">予定日時<span class="arrow" id="sortArrow">↕</span></button></th><th>状態</th><th>クライエント役</th><th>カウンセラー</th>
+    <th>② アンケート</th><th>③ 記入</th><th>録画</th><th>① 時点評価</th><th>① 期限</th>{% if user.role == 'researcher' %}<th>④ 推測</th>{% endif %}<th></th>
+  </tr></thead>
+  <tbody>
+  {% for v in views %}{% set s = v.s %}
+  {% set todo = s.status not in ('absent','cancelled') and (v.form_client != 'done' or v.form_counselor != 'done' or v.tp != 'done') %}
+  <tr class="{{ 's1' if user.role == 'researcher' and s.session_no == 1 }}" data-todo="{{ 1 if todo else 0 }}" data-at="{{ s.scheduled_at or '' }}" data-i="{{ loop.index0 }}" data-text="{{ s.case_id }} {{ s.client_id }} {{ s.counselor_id }}">
+    <td><b>{{ s.case_id }}</b></td><td>S{{ s.session_no }}</td><td>{{ s.scheduled_at|dt }}</td>
+    <td>{% if s.status in ('absent','cancelled') %}<span class="badge err">{{ STATUS_LABEL[s.status] }}</span>{% else %}{% set sl = status_label(s) %}{% if sl == '実施中' %}<span class="badge info">実施中</span>{% else %}{{ sl }}{% endif %}{% endif %}</td>
+    <td>{{ s.client_id }}</td><td>{{ s.counselor_id }}</td>
+    <td>{{ form_badge(v.form_client, v.form_open) }}</td><td>{{ form_badge(v.form_counselor, v.form_open) }}</td>
+    <td>{{ proc_badge(s.proc_status) }}</td><td>{{ tp_badge(v) }}</td>
+    <td class="{{ 'flash err' if v.overdue }}" style="{{ 'padding:2px 6px' if v.overdue }}">{{ s.due_at|dt if s.due_at and v.tp not in ('done','absent') else '—' }}</td>
+    {% if user.role == 'researcher' %}<td>{% set k = v.kpred %}{% if k == 'done' %}<span class="badge ok">提出済み</span>{% elif k == 'draft' %}<span class="badge todo">途中 {{ v.kpred_n }}/10</span>{% elif k == 'todo' %}<span class="badge todo">未着手</span>{% elif k == 'closed' %}<span class="badge">{{ '未公開' if not kpred_switch else '録画待ち' }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>{% endif %}
+    <td><a class="btn sm ghost" href="/s/session/{{ s.id }}">詳細・操作</a></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const f = document.getElementById('filter'), o = document.getElementById('onlyTodo');
+function apply() {
+  const q = f.value.trim().toLowerCase();
+  document.querySelectorAll('#tbl tbody tr').forEach(tr => {
+    const ok = (!q || tr.dataset.text.toLowerCase().includes(q)) && (!o.checked || tr.dataset.todo === '1');
+    tr.style.display = ok ? '' : 'none';
+  });
+}
+f.addEventListener('input', apply); o.addEventListener('change', apply);
+// sort by scheduled date: case order (↕) → earliest first (▲) → latest first (▼) → case order; undated rows stay last
+const sortBtn = document.getElementById('sortAt'), arrow = document.getElementById('sortArrow');
+const MODES = {'': ['↕', '予定日時で並べ替え'], asc: ['▲', '予定日時の早い順（押すと遅い順）'], desc: ['▼', '予定日時の遅い順（押すとケース順）']};
+let mode = '';
+try { mode = localStorage.getItem('s-sort-at') || ''; } catch (e) {}
+function sortRows() {
+  if (!(mode in MODES)) mode = '';
+  const body = document.querySelector('#tbl tbody'), rows = [...body.rows];
+  const t = tr => tr.dataset.at ? Date.parse(tr.dataset.at) : NaN;
+  rows.sort((a, b) => {
+    if (mode) {
+      const ta = t(a), tb = t(b);
+      if (isNaN(ta) !== isNaN(tb)) return isNaN(ta) ? 1 : -1;
+      if (!isNaN(ta) && ta !== tb) return mode === 'asc' ? ta - tb : tb - ta;
+    }
+    return a.dataset.i - b.dataset.i;
+  });
+  rows.forEach(tr => body.appendChild(tr));
+  arrow.textContent = MODES[mode][0]; sortBtn.title = MODES[mode][1]; sortBtn.classList.toggle('on', !!mode);
+}
+sortBtn.addEventListener('click', () => {
+  mode = {'': 'asc', asc: 'desc', desc: ''}[mode];
+  try { localStorage.setItem('s-sort-at', mode); } catch (e) {}
+  sortRows();
+});
+sortRows();
+</script>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}クライエント役を選ぶ{% endblock %}
+{% block content %}
+<p><a href="/k">← マイページに戻る</a></p>
+<h1>クライエント役を選ぶ</h1>
+<div class="note" style="margin-bottom:14px">
+  参加できる時間を登録した、まだ担当の決まっていないクライエント役の一覧です。開くと週の時間表が見られ、そこから毎週の開始時刻と初回の日付を決めます。<br>
+  <b>早く始められる順</b>（同じ日なら、先に時間を登録した順）に並んでいます。「最短の初回」は、あなたのほかのセッションと重ならない、いちばん早い初回の日時です。<br>
+  担当中：<b>{{ n_mine }} / {{ cap }} 人</b>{% if n_mine >= cap %}（上限に達しています）{% endif %}　｜　シナリオの中身は表示されません（人物の年代と話題のみ）。
+</div>
+{% if rows %}
+<div class="kc-list">
+  {% for r in rows %}
+  <a class="kc-row" href="/k/clients/{{ r.id }}">
+    <span class="kc-id">{{ r.id }}</span>
+    <span class="kc-main">
+      <span class="sc-meta">{% if r.sc %}<span class="badge info">{{ r.sc.topic }}</span><span>人物 {{ r.sc.age }}</span>{% else %}<span class="badge">シナリオ未選択</span>{% endif %}
+        <span class="dot">・</span><span>合計 {{ r.hours|round(1)|string|replace('.0', '') }} 時間</span><span class="dot">・</span><span>開始できる時刻 {{ r.starts }} 通り</span></span>
+      <span class="kc-when">{% if r.first %}最短の初回 <b>{{ r.first|dt }}〜</b>（3回目 {{ r.third.month }}/{{ r.third.day }}）{% else %}<span class="badge todo">実施期間内に組める日程がありません</span>{% endif %}
+        <span class="dot">・</span><span class="muted">時間の登録 {% if r.since %}{{ r.since.month }}/{{ r.since.day }}（{{ '本日' if r.wait == 0 else r.wait ~ '日前' }}）{% else %}—{% endif %}</span></span>
+      <span class="kc-ranges">{% for d, rs in r.ranges.items() %}<span><b>{{ days[d] }}</b> {{ rs|join('、') }}</span>{% endfor %}</span>
+      {% if r.note %}<span class="small muted">補足：{{ r.note }}</span>{% endif %}
+    </span>
+    <span class="btn sm ghost">開く</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card muted">いまは、選べるクライエント役がいません（参加できる時間を登録したクライエント役が、ここに表示されます）。</div>
+{% endif %}
+{% if others %}
+<h2>選べないクライエント役</h2>
+<p class="small muted" style="margin-top:-4px">参加できる時間を登録したクライエント役だけを選べます。すでにだれかが担当になったクライエント役は、ほかのカウンセラーは選べません。</p>
+<div class="kc-list">
+  {% for r in others %}<div class="kc-row off"><span class="kc-id">{{ r.id }}</span><span class="kc-main"></span><span class="badge">{{ r.why }}</span></div>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

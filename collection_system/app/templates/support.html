@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}お問い合わせ{% endblock %}
+{% block content %}
+<p><a href="{{ '/c' if user.role == 'client' else '/k' }}">← マイページに戻る</a></p>
+<h1>お問い合わせ</h1>
+<div class="note small" style="margin-bottom:12px">
+  運営事務局への質問や連絡にお使いください。返信は、このページとマイページに表示されます。<br>
+  返信まで時間がかかることがあります。セッションの日程の相談は、担当の{{ 'カウンセラー' if user.role == 'client' else 'クライエント役' }}との「メッセージ」をお使いください。<br>
+  <b>本名・電話番号・メールアドレスなどの個人情報は書かないでください。</b>
+</div>
+<div class="card msg-card">
+  <div class="msgs" id="msgs">
+    {% for m in msgs %}
+    <div class="msg {{ 'me' if m.mine }}"><div class="who">{{ m.who }}{% if m.topic %}　［{{ m.topic }}］{% endif %}<span class="at">{{ m.at }}</span></div>
+      <div class="bubble">{{ m.text|replace('\n', '<br>'|safe) }}</div></div>
+    {% else %}
+    <p class="muted small" style="text-align:center">まだお問い合わせはありません。</p>
+    {% endfor %}
+  </div>
+  <form method="post" action="/support" class="compose col">
+    <select name="topic" required>
+      <option value="">お問い合わせの種類を選んでください</option>{% for t in topics %}<option>{{ t }}</option>{% endfor %}</select>
+    <textarea name="text" rows="4" maxlength="{{ max_chars }}" placeholder="お問い合わせ内容" required></textarea>
+    <div><button class="btn">送信</button></div>
+  </form>
+</div>
+<script>const b = document.getElementById('msgs'); b.scrollTop = b.scrollHeight;</script>
+{% endblock %}

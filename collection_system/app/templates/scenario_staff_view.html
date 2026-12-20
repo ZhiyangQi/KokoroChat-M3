@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "_scenario.html" as S %}
+{% block title %}シナリオ No.{{ sc.no }}{% endblock %}
+{% block content %}
+<p><a href="/s/scenarios">← シナリオの選択状況に戻る</a></p>
+<h1>シナリオ No.{{ sc.no }}</h1>
+<div class="card">
+  {{ S.head(sc) }}
+  <p class="sc-intro" style="margin:8px 0 0">{{ sc.intro }}</p>
+  <p class="small muted" style="margin:8px 0 0">
+    {% if claim %}{{ claim.client_id }} が {{ claim.at|dt(True) }} に選択{% else %}まだ選ばれていません{% endif %}
+    {% if user.role in ('vendor', 'researcher') %}　｜　元の対話：KokoroChat {{ sc.source }}　本文 {{ sc.chars }}字{% endif %}</p>
+</div>
+<div class="card">{{ S.sheet(sc) }}</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "_consent.html" as CS %}
+{% block title %}同意書の控え{% endblock %}
+{% block content %}
+<p class="noprint small">{% if user.role in ('client', 'counselor') %}<a href="/">← マイページ</a>{% else %}<a href="/a/users">← 参加者・ケース</a>{% endif %}</p>
+<h1>同意書の控え　<span class="muted" style="font-size:15px">{{ rec.uid }}</span></h1>
+{% if rec.withdrawn_at %}<div class="flash err">{{ rec.withdrawn_at|dt(True) }} に同意の撤回を記録しました（{{ rec.withdraw_reason }}）。</div>{% endif %}
+<p class="noprint"><button class="btn ghost sm" type="button" onclick="window.print()">印刷・PDF で保存</button>
+  <span class="small muted">　{{ rec.signed_at|dt(True) }} に同意　｜　管理番号：{{ rec.ethics_no or ethics_no }}{% if user.role == 'researcher' %}　｜　同意書の版：{{ rec.version }}{% endif %}</span></p>
+
+<div class="card">
+  <h2>研究参加同意書</h2>
+  <div class="cs-doc cs-consent cs-print">{{ CS.blocks(C.consent, rec=rec) }}</div>
+</div>
+<div class="card">
+  <h2>研究説明文書</h2>
+  <div class="cs-doc cs-print">{{ CS.blocks(C.explanation, role=rec.role) }}</div>
+</div>
+<p class="small muted">同意の撤回を希望される場合は、{{ "「お問い合わせ」" if support_on() else "チャットツール" }}または研究説明文書に記載の連絡先にご連絡ください（同意撤回書は電子媒体で提出することもできます）。</p>
+
+{% if user.role == 'researcher' and not rec.withdrawn_at %}
+<details class="card noprint"><summary>同意の撤回を記録する（研究者のみ）</summary>
+  <form method="post" action="/a/consent/{{ rec.uid }}/withdraw" class="row" style="margin-top:10px" onsubmit="return confirm('{{ rec.uid }} の同意の撤回を記録し、アカウントを無効にします。よろしいですか？')">
+    <input type="text" name="reason" placeholder="理由（例：同意撤回書を 11/20 に受領）" required style="flex:1;min-width:240px">
+    <button class="btn sm warn">撤回を記録する</button>
+  </form>
+  <p class="small muted" style="margin:6px 0 0">アカウントは無効になります。データの削除・公開対象からの除外は、研究計画に沿って別途行ってください。</p>
+</details>
+{% endif %}
+{% endblock %}

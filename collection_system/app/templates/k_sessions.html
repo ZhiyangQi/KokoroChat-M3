@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}日程の変更{% endblock %}
+{% block content %}
+<p><a href="/k">← マイページ</a></p>
+<h1>日程の変更　<span class="muted" style="font-size:15px">クライエント役 {{ case.client_id }}</span></h1>
+<div class="note" style="margin-bottom:14px">
+  まだ行っていないセッションの日時を、1回ずつ変更できます（<b>当日の日時には変更できません</b>）。<b>2回目・3回目は、前の回の{{ lo }}〜{{ hi }}日後</b>にしてください{% if end %}（3回目は{{ end.month }}月{{ end.day }}日まで）{% endif %}。
+  変更する前に、クライエント役とチャットで相談してください。変更した日時は、クライエント役のマイページにも表示されます。
+</div>
+<form method="post" action="/k/case/{{ case.id }}/sessions" class="card" id="sf">
+  <div class="tablewrap"><table class="list">
+    <thead><tr><th>回</th><th>いまの日時</th><th>新しい日時</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}{% set n = r.s.session_no %}
+    <tr data-n="{{ n }}" data-fixed="{{ 1 if r.fixed else 0 }}" data-base="{{ r.base.date().isoformat() if r.base else '' }}">
+      <td><b>セッション {{ n }}</b></td>
+      <td class="small">{{ r.t|dt if r.t else '未定' }}{% if r.fixed %}<br><span class="badge">{{ '実施済み' if r.s.status == 'done' else ('録画あり' if r.s.status == 'scheduled' else STATUS_LABEL[r.s.status]) }}</span>{% endif %}</td>
+      <td>{% if r.fixed %}<span class="small muted">変更できません</span>
+        {% else %}<div class="row" style="gap:6px;flex-wrap:nowrap">
+          <input type="date" name="date{{ n }}" value="{{ r.date }}" min="{{ [r.date, tomorrow]|min if r.date else tomorrow }}" {% if end %}max="{{ end.isoformat() }}"{% endif %} required>
+          <select name="time{{ n }}" required>{% for t in times %}<option value="{{ t }}" {{ 'selected' if t == r.time }}>{{ t }}</option>{% endfor %}</select>
+        </div>{% endif %}</td>
+      <td class="small muted hint"></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p style="margin:14px 0 0"><button class="btn">変更を保存</button>
+    {% if can_weekly %}<a class="btn ghost" href="/k/case/{{ case.id }}/schedule?weekly=1" style="margin-left:6px">毎週の曜日・時刻から決め直す</a>{% endif %}</p>
+  <p class="small muted" style="margin:8px 0 0">ご自身の別のセッションと{{ 60 }}分以内で重なる日時は選べません。始まったセッション（録画があるもの）や実施済みのセッションの日時は変更できません（必要な場合は運営にご連絡ください）。</p>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const LO = {{ lo }}, HI = {{ hi }};
+  const rows = [...document.querySelectorAll('#sf tbody tr')];
+  const iso = d => d.toISOString().slice(0, 10);
+  const add = (s, k) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return iso(d); };
+  const md = s => { const [y, m, d] = s.split('-'); return `${+m}/${+d}`; };
+  function dateOf(r) { const i = r.querySelector('input[type=date]'); return i ? i.value : r.dataset.base; }
+  function upd() {
+    let prev = null;
+    rows.forEach(r => {
+      const i = r.querySelector('input[type=date]'), hint = r.querySelector('.hint');
+      if (i && prev) {
+        const endMax = i.dataset.end || '9999-12-31';
+        i.min = add(prev, LO); i.max = add(prev, HI) < endMax ? add(prev, HI) : endMax;
+        hint.textContent = `${md(add(prev, LO))}〜${md(add(prev, HI))} から選べます`;
+        hint.style.color = i.value && (i.value < add(prev, LO) || i.value > add(prev, HI)) ? 'var(--accent)' : '';
+      } else if (hint) hint.textContent = '';
+      const d = dateOf(r); if (d) prev = d;
+    });
+  }
+  rows.forEach(r => { const i = r.querySelector('input[type=date]'); if (i) { i.dataset.end = i.max; i.addEventListener('change', upd); } });
+  upd();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import scale6, formbar %}
+{% block title %}セッション後アンケート{% endblock %}
+{% block content %}
+<h1>② セッション後アンケート　<span class="muted" style="font-size:16px">セッション {{ s.session_no }}</span></h1>
+<p class="muted">今回のセッションについて、あなた（役）がどう感じたかをお答えください。<br>
+0 全くない ／ 1 ほとんどない ／ 2 少し ／ 3 ある程度 ／ 4 かなり ／ 5 非常に<br>
+すべて同じ数字にする必要はありません。項目ごとに考えてお答えください。</p>
+<form id="f" class="card" data-sid="{{ s.id }}" data-home="/c" data-submitted="{{ 1 if submitted else '' }}" onsubmit="return false">
+<fieldset style="border:0;padding:0;margin:0" {% if submitted %}disabled{% endif %}>
+  {% for it in form %}
+  {% if it.intro %}<p class="q-intro">{{ it.intro }}</p>{% endif %}
+  <div class="q" data-key="{{ it.key }}" data-type="{{ it.type }}">
+    <div class="label"><span class="no">{{ loop.index }}.</span>{{ it.label }}</div>
+    {% if it.type == 'scale' %}{{ scale6(it.key, data.get(it.key)) }}
+    {% else %}<textarea name="{{ it.key }}" maxlength="4000">{{ data.get(it.key, '') }}</textarea>{% endif %}
+  </div>
+  {% endfor %}
+</fieldset>
+{{ formbar(submitted, '/c') }}
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/form.js?v={{ asset_v }}"></script>{% endblock %}

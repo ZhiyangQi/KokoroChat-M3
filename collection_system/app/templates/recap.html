@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_recap.html" import recap_body %}
+{% block title %}{{ '前回のふりかえり' if recap.role == 'client' else '前回までの記録' }}{% endblock %}
+{% block content %}
+<p><a href="{{ home }}">← マイページ</a></p>
+<h1>{{ '前回のふりかえり' if recap.role == 'client' else '前回までのご自身の記録' }}　<span class="muted" style="font-size:16px">セッション {{ s.session_no }}（{{ s.scheduled_at|dt if s.scheduled_at else '日時未定' }}）の前に</span></h1>
+<div class="card recap">{{ recap_body(recap) }}</div>
+<a class="btn ghost" href="{{ home }}">マイページへ戻る</a>
+{% endblock %}

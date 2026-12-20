@@ -1,0 +1,26 @@
+{# The explanation document and the consent form (app/data/consent.json), as a form or as a signed copy #}
+{% macro blocks(list, form=False, C=None, rec=None, user=None, today=None, role=None) %}
+{% for b in list if not (b.role and role and b.role != role) %}{# role: show only the paragraphs for this role #}
+  {% if b.t == 'h' %}<h3 class="cs-h">{{ b.text }}</h3>
+  {% elif b.t == 'p' %}<p>{{ b.text|replace('\n', '<br>'|safe) }}</p>
+  {% elif b.t == 'box' %}<div class="cs-box">{{ b.text|replace('\n', '<br>'|safe) }}</div>
+  {% elif b.t == 'table' %}
+    <div class="tablewrap"><table class="list cs-table">{% for r in b.rows %}<tr>{% for c in r %}<td>{{ c|replace('\n', '<br>'|safe) }}</td>{% endfor %}</tr>{% endfor %}</table></div>
+  {% elif b.t == 'items' %}
+    <div class="cs-items">
+    {% for it in (C['items'] if form else rec['items']) %}
+      {% if form %}<label class="cs-item"><input type="checkbox" name="item{{ loop.index0 }}" value="1" required><span>{{ it }}</span></label>
+      {% else %}<div class="cs-item done"><span class="cs-check">☑</span><span>{{ it }}</span></div>{% endif %}
+    {% endfor %}
+    </div>
+  {% elif b.t == 'sign' %}
+    <div class="tablewrap"><table class="list cs-sign">
+      <tr><th>参加区分</th><td>{% for k, lab in (('client', 'クライエント役'), ('counselor', 'カウンセラー役')) %}{{ '☑' if (rec.role if rec else user.role) == k else '□' }} {{ lab }}　{% endfor %}</td></tr>
+      <tr><th>氏名</th><td>{% if form %}<input type="text" name="name" id="cs-name" maxlength="40" required autocomplete="name" placeholder="必ず本名（正式な表記・フルネーム）を入力してください" style="width:100%;max-width:440px">{% else %}<b>{{ rec.name }}</b>{% endif %}</td></tr>
+      <tr><th>研究参加者ID</th><td>{{ rec.uid if rec else user.id }}</td></tr>
+      <tr><th>署名</th><td>{% if form %}<span class="small muted">上の氏名の入力をもって記名（電子的な記名）とします</span>{% else %}電子的な記名（本研究用のWebシステム上で氏名を入力）{% endif %}</td></tr>
+      <tr><th>同意日</th><td>{% if rec %}{{ rec.signed_at|dt(True) }}{% else %}{{ today.year }}年{{ today.month }}月{{ today.day }}日（送信した日時が記録されます）{% endif %}</td></tr>
+    </table></div>
+  {% endif %}
+{% endfor %}
+{% endmacro %}

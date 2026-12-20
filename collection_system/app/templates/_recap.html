@@ -1,0 +1,23 @@
+{# 「前回のふりかえり」 (recap_view in main.py): clients — the published AI summary of each earlier session + the fixed
+   questions; counsellors — their own ③ notes (section C). #}
+{% macro recap_text(text) %}<div class="recap-text">{% for ln in text.split('\n') if ln.strip() %}{% if ln.startswith('■') %}<h4>{{ ln[1:].strip() }}</h4>{% else %}<p>{{ ln }}</p>{% endif %}{% endfor %}</div>{% endmacro %}
+
+{% macro recap_body(recap) %}
+{% if recap.role == 'client' %}
+  <p class="small" style="margin-top:0"><b>AI が録画の文字起こしから自動で作った要約です。</b>実際の会話と違うところや抜けていることもあるので、参考程度にお読みください。</p>
+  {% for it in recap['items'] %}
+  <h3 class="recap-h">セッション {{ it.no }}{% if it.at %}<span class="muted small">（{{ it.at|dt }}）</span>{% endif %}</h3>
+  {% if it.text %}{{ recap_text(it.text) }}{% else %}<p class="muted small">この回の要約は準備中です。</p>{% endif %}
+  {% endfor %}
+  <h3 class="recap-h">入室の前に、考えてみてください</h3>
+  <p class="small muted" style="margin-top:0">演じる人物の立場で、次のことを少し考えてみてください（書いて答える必要はありません）。</p>
+  <ul class="recap-q">{% for q in recap.questions %}<li>{{ q }}</li>{% endfor %}</ul>
+{% else %}
+  <p class="small muted" style="margin-top:0">前回までに、ご自身が「③ セッション後の記入」に書いた記録です。</p>
+  {% for it in recap['items'] %}
+  <h3 class="recap-h">セッション {{ it.no }}{% if it.at %}<span class="muted small">（{{ it.at|dt }}）</span>{% endif %}</h3>
+  {% if it.notes %}<div class="kv recap-kv">{% for k, v in it.notes %}<div class="k">{{ k }}</div><div style="white-space:pre-wrap">{{ v }}</div>{% endfor %}</div>
+  {% else %}<p class="muted small">この回の ③ はまだ記入されていません。<a href="/k/s/{{ it.sid }}/form">記入する</a></p>{% endif %}
+  {% endfor %}
+{% endif %}
+{% endmacro %}

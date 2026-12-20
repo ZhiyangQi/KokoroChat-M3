@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}シナリオの選択状況{% endblock %}
+{% block content %}
+<h1>シナリオの選択状況</h1>
+<div class="stats">
+  <div class="stat"><div class="v">{{ taken|length }}</div><div class="k">選択済み</div></div>
+  <div class="stat {{ 'alert' if waiting }}"><div class="v">{{ waiting|length }}</div><div class="k">未選択のクライエント役（全 {{ n_clients }} 人）</div></div>
+  <div class="stat"><div class="v">{{ '受付中' if is_open else '停止中' }}</div><div class="k">クライエント役の選択</div></div>
+</div>
+
+<div class="card">
+  <h2>話題ごとの人数</h2>
+  {% if user.role in ('vendor', 'researcher') %}<form method="post" action="/a/scenarios/settings">{% endif %}
+  <div class="tablewrap"><table class="list">
+    <thead><tr><th>話題</th><th class="num">選んだ人数</th><th class="num">上限</th><th class="num">まだ選ばれていないシナリオ</th></tr></thead>
+    <tbody>{% for t in topics %}<tr>
+      <td>{{ t }}{% if counts[t] >= caps[t] %} <span class="badge err">定員</span>{% endif %}</td>
+      <td class="num">{{ counts[t] }}</td>
+      <td class="num">{% if user.role in ('vendor', 'researcher') %}<input type="number" name="cap{{ loop.index0 }}" value="{{ caps[t] }}" min="0" max="999" style="width:70px;text-align:right">{% else %}{{ caps[t] }}{% endif %}</td>
+      <td class="num">{{ avail[t] }}</td></tr>{% endfor %}
+      <tr><td><b>合計</b></td><td class="num"><b>{{ counts.values()|sum }}</b></td><td class="num">{{ caps.values()|sum }}</td><td class="num">{{ avail.values()|sum }}</td></tr>
+    </tbody></table></div>
+  {% if user.role in ('vendor', 'researcher') %}
+  <p style="margin:12px 0 0">
+    <label class="chk"><input type="checkbox" name="open" value="1" {{ 'checked' if is_open }}> クライエント役がシナリオを選べるようにする</label>
+    <button class="btn" style="margin-left:12px">保存</button></p>
+  <p class="small muted" style="margin:6px 0 0">上限を下げても、すでに選んだ人の選択は取り消されません（それ以上は選べなくなるだけです）。</p>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>選ばれたシナリオ</h2>
+  {% if taken %}
+  <div class="tablewrap"><table class="list">
+    <thead><tr><th>No.</th><th>クライエント役</th><th>話題</th><th>人物</th><th>選んだ日時</th>{% if user.role in ('vendor', 'researcher') %}<th>取り消し</th>{% endif %}</tr></thead>
+    <tbody>{% for x in taken %}<tr>
+      <td><a href="/s/scenario/{{ x.no }}">No.{{ x.no }}</a></td><td><b>{{ x.client_id }}</b></td><td class="small">{{ x.topic }}</td>
+      <td class="small">{{ x.sc.age }}・{{ x.sc.gender_label }}｜{{ x.sc.intro }}</td>
+      <td class="small">{{ x.at|dt(True) }}</td>
+      {% if user.role in ('vendor', 'researcher') %}<td><form method="post" action="/a/scenarios/{{ x.no }}/release" onsubmit="return confirm('{{ x.client_id }} の選択（No.{{ x.no }}）を取り消します。この人はもう一度選び直すことになります。よろしいですか？')" style="display:flex;gap:6px;white-space:nowrap">
+        <input type="text" name="reason" placeholder="理由（必須）" required style="width:130px"><button class="btn sm warn">取り消す</button></form></td>{% endif %}
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">まだありません。</p>{% endif %}
+  {% if waiting %}<p class="small" style="margin:12px 0 0"><b>未選択：</b>{{ waiting|join('、') }}</p>{% endif %}
+</div>
+{% endblock %}

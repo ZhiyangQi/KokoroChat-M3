@@ -1,0 +1,22 @@
+{% macro scale6(key, value) -%}
+<div class="seg">
+  {% for v, lab in items.SCALE6 %}
+  <input type="radio" id="{{ key }}_{{ v }}" name="{{ key }}" value="{{ v }}" {% if value == v %}checked{% endif %}>
+  <label for="{{ key }}_{{ v }}"><b>{{ v }}</b>{{ lab }}</label>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro formbar(submitted, home) -%}
+<div class="formbar">
+  {% if submitted %}
+    <span class="badge ok">提出済み（{{ submitted|dt }}）</span>
+    <a class="btn ghost" href="{{ home }}">マイページへ戻る</a>
+    <span class="saved">修正が必要な場合は担当者にご連絡ください。</span>
+  {% else %}
+    <button type="button" class="btn big" id="submitBtn">提出する</button>
+    <a class="btn ghost" href="{{ home }}">あとで続ける</a>
+    <span class="saved" id="saved">入力内容は自動で保存されます</span>
+  {% endif %}
+</div>
+{%- endmacro %}

@@ -1,0 +1,34 @@
+# Build the container, push it to Artifact Registry, and roll it out on Cloud Run.
+#   gcloud builds submit --region asia-northeast1 --config cloudbuild.yaml \
+#     --service-account projects/PROJECT/serviceAccounts/eval-web-build@PROJECT.iam.gserviceaccount.com \
+#     --gcs-source-staging-dir gs://PROJECT-build-src/source
+substitutions:
+  _REGION: asia-northeast1
+  _SERVICE: eval-web
+  _JOB: eval-process
+  _IMAGE: asia-northeast1-docker.pkg.dev/${PROJECT_ID}/eval/eval-web
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}:${BUILD_ID}", "."]
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_IMAGE}:${BUILD_ID}"]
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: ["run", "deploy", "${_SERVICE}", "--image", "${_IMAGE}:${BUILD_ID}", "--region", "${_REGION}", "--quiet"]
+  - id: update-job
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        if gcloud run jobs describe ${_JOB} --region ${_REGION} >/dev/null 2>&1; then
+          gcloud run jobs update ${_JOB} --image ${_IMAGE}:${BUILD_ID} --region ${_REGION} --quiet
+        else
+          echo "job ${_JOB} does not exist yet (terraform apply creates it)"
+        fi
+options:
+  logging: CLOUD_LOGGING_ONLY
+  dynamicSubstitutions: true

@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}参加者・ケース{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% from "_icons.html" import eye, copy %}
+{% block content %}
+<h1>参加者・ケース</h1>
+
+{% if shown %}
+<div class="card issued" style="border-color:var(--accent)">
+  <h2>{{ shown.id }} のパスワードを再発行しました</h2>
+  <p style="margin:0">新しいパスワード：<span class="pwbig">{{ shown.password }}</span></p>
+  <p class="small muted" style="margin:6px 0 0">前のパスワードは使えなくなり、ログイン中の端末はログアウトされました。新しいパスワードは、下の一覧でもあとから確認できます。</p>
+</div>
+{% endif %}
+
+{% if missing %}
+<p class="note">予定しているアカウントのうち {{ missing|length }} 件（{{ missing[:6]|join('、') }}{{ ' など' if missing|length > 6 }}）がまだ作成されていません。研究者がサーバーで <code>python -m scripts.admin create-accounts</code> を実行してください。</p>
+{% endif %}
+
+<div class="stats">
+  {% for g in groups %}<div class="stat"><div class="v">{{ g.n }}</div><div class="k">{{ g.label }}（氏名入力 {{ g.named }}・ログイン済み {{ g.logged_in }}{% if g.consented is not none and consent_on() %}・同意済み {{ g.consented }}{% endif %}）</div></div>{% endfor %}
+</div>
+
+<div class="card">
+  <h2>アカウント一覧</h2>
+  <p class="small muted" style="margin-top:0">アカウントはすべて作成済みです（クライエント役 C01〜C100、カウンセラー K01〜K30、テスト用 TC01〜TC05・TK01〜TK05、運営 V01〜V05、研究者 R01〜R02）。
+    <b>氏名</b>は運営・研究者の管理用です。入力すると自動で保存されます。参加者の画面には表示されず、データのエクスポートにも含まれません。
+    テスト用のクライエント役（TC）は、テスト用のカウンセラー（TK）とだけ組み合わせられます。</p>
+  <p class="small" style="margin:0 0 10px">パスワードは最初は隠れています。<span class="ico-inline">{{ eye() }}</span>で表示、<span class="ico-inline">{{ copy() }}</span>でコピーできます（表示・コピー・ダウンロードは操作ログに記録されます）。
+    研究者（R01・R02）のパスワードは、研究者だけが見られます。
+    {% if not pw_ready %}<span class="badge err">パスワードを保管する鍵が設定されていないため、表示できません</span>{% endif %}</p>
+
+  <div class="acct-bar">
+    <div class="acct-tabs" role="tablist">
+      <button type="button" data-g="" class="on">すべて</button>
+      {% for g in groups %}<button type="button" data-g="{{ g.key }}">{{ g.label }} <span>{{ g.n }}</span></button>{% endfor %}
+    </div>
+    <input type="search" id="q" placeholder="ID・氏名で検索" aria-label="ID・氏名で検索">
+    {% if pw_ready %}
+    <span class="acct-pwops">
+      <button class="btn sm ghost" type="button" id="showall" aria-pressed="false">{{ eye() }}<span>すべて表示</span></button>
+      <a class="btn sm ghost" id="dl" href="/a/users/credentials.csv">CSV をダウンロード</a>
+    </span>
+    {% endif %}
+  </div>
+
+  <div class="tablewrap"><table class="list acct" id="acct">
+    <thead><tr><th>ID</th><th>役割</th><th>氏名（管理用）</th><th>状態</th><th>機材</th><th>参加者アンケート</th>{% if consent_on() %}<th>研究参加の同意</th>{% endif %}<th>最終アクセス</th><th>パスワード</th><th></th></tr></thead>
+    <tbody>
+    {% for x in users %}
+    <tr data-g="{{ group_of[x.id] }}" data-id="{{ x.id }}" data-name="{{ x.name or '' }}">
+      <td><b>{{ x.id }}</b></td>
+      <td class="small">{{ ROLE_LABEL[x.role] }}{% if group_of[x.id] == 'test' %}<span class="muted">（テスト）</span>{% endif %}</td>
+      <td><input type="text" class="nm" value="{{ x.name or '' }}" maxlength="40" placeholder="氏名を入力" aria-label="{{ x.id }} の氏名"></td>
+      <td>{% if not x.active %}<span class="badge err">無効</span>{% elif x.id in locked %}<span class="badge todo">ロック中</span>{% else %}<span class="badge ok">有効</span>{% endif %}</td>
+      <td class="small">{% if x.role not in ('client', 'counselor') %}<span class="muted">—</span>{% elif x.device_check and x.device_check.ok %}<span class="badge ok" title="{{ x.device_check.at|dt }}{% if dc_note(x.device_check) %} ／ {{ dc_note(x.device_check) }}{% endif %}">OK</span>{% if (x.device_check.net or {}).grade == 'warn' %} <span class="badge todo" title="{{ dc_note(x.device_check) }}">通信注意</span>{% endif %}{% elif x.device_check %}<span class="badge err" title="{{ x.device_check.at|dt }}{% if dc_note(x.device_check) %} ／ {{ dc_note(x.device_check) }}{% endif %}">要確認</span>{% else %}<span class="badge todo">未</span>{% endif %}</td>
+      <td class="small">{% if not profile_required(x) %}<span class="muted" title="テスト用・運営・研究者のアカウントはアンケートがありません">—</span>{% elif x.profile_at %}<span class="badge ok"{% if user.role == 'researcher' %} title="{{ profile_text(x.profile) }}"{% endif %}>済</span>{% else %}<span class="badge todo">未</span>{% endif %}</td>
+      {% if consent_on() %}<td class="small" style="white-space:nowrap">{% if not consent_required(x) %}<span class="muted" title="テスト用・運営・研究者のアカウントは同意の手続きがありません">—</span>
+        {% elif x.consent_withdrawn_at %}<span class="badge err">撤回</span>
+        {% elif x.consent_at %}<span class="badge ok">同意済み</span> {{ x.consent_at|dt(True) }}
+        {% else %}<span class="badge todo">未</span>{% endif %}
+        {% if user.role == 'researcher' and x.consent_at %} <a href="/a/consent/{{ x.id }}">控え</a>{% endif %}
+        {% if x.consent_at and not x.consent_withdrawn_at and consent_required(x) %}<form method="post" action="/a/users/{{ x.id }}/consent/delete" style="display:inline" class="js-wait" data-title="{{ x.id }} の同意書を削除しますか？" data-body="ご本人は、次にページを開いたとき、同意書をもう一度入力することになります。氏名の誤り（ニックネームなど）のときに使ってください。" data-ok="削除する"><button class="btn sm ghost" title="氏名の誤りなどで、同意書を入力し直してもらうとき">削除</button></form>{% endif %}</td>{% endif %}
+      {% set la = last_access(x) %}<td class="small"{% if x.last_login_at %} title="最終ログイン {{ x.last_login_at|dt }}"{% endif %}>{{ la|dt if la else '—' }}</td>
+      <td class="pwcell">{% if not pw_ready %}<span class="muted small">—</span>
+        {% elif x.id not in manage %}<span class="muted small">研究者のみ</span>
+        {% elif x.id in stored %}<span class="pw">••••••</span><button type="button" class="iconbtn" data-eye title="表示" aria-label="{{ x.id }} のパスワードを表示">{{ eye() }}</button><button type="button" class="iconbtn" data-copy title="コピー" aria-label="{{ x.id }} のパスワードをコピー">{{ copy() }}</button>
+        {% else %}<span class="muted small">未保存（再発行すると表示されます）</span>{% endif %}</td>
+      <td class="ops">
+        {% if x.id in manage %}<form method="post" action="/a/users/{{ x.id }}/reset" onsubmit="return confirm('{{ x.id }} のパスワードを再発行しますか？\n今のパスワードは使えなくなり、ログイン中の端末もログアウトされます。')"><button class="btn sm ghost">再発行</button></form>{% endif %}
+        {% if x.id in locked %}<form method="post" action="/a/users/{{ x.id }}/unlock"><button class="btn sm ghost">ロック解除</button></form>{% endif %}
+        {% if x.id != user.id and x.id in manage %}<form method="post" action="/a/users/{{ x.id }}/toggle" onsubmit="return confirm('{{ x.id }} を{{ '無効' if x.active else '有効' }}にしますか？')"><button class="btn sm ghost">{{ '無効にする' if x.active else '有効にする' }}</button></form>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="small muted" id="nohit" hidden>該当するアカウントはありません。</p>
+  <p class="small muted" style="margin:10px 0 0">{% if consent_on() %}クライエント役・カウンセラー（テスト用を除く）は、初めてログインしたときに研究説明文書と同意書を読み、氏名を入力して同意します。同意するまで、マイページや通話は使えません（同意書の内容は研究者だけが確認できます{% if user.role == 'researcher' %}。<a href="/a/consents.csv">同意の記録（CSV）をダウンロード</a>{% endif %}）。<br>{% endif %}
+    ログインに10回続けて失敗すると、しばらくロックされます（「ロック解除」ですぐに解除できます）。
+    パスワードを忘れた方には「再発行」で新しいパスワードを発行し、お伝えください。</p>
+</div>
+
+<h2>ケース一覧</h2>
+<p class="small muted">カウンセラーがクライエント役の担当と日程を決めると、ケース（3セッション）が自動で作成されます。</p>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>ケース</th><th>クライエント役</th><th>カウンセラー</th><th>シナリオ</th><th>作成日時</th></tr></thead>
+  <tbody>{% for c in cases %}<tr><td><b>{{ c.id }}</b></td><td>{{ c.client_id }}</td><td>{{ c.counselor_id }}</td><td>{{ c.scenario_no or '' }}</td><td class="small">{{ c.created_at|dt(True) }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">まだありません</td></tr>{% endfor %}</tbody>
+</table></div>
+
+<details class="help card" style="margin-top:16px">
+  <summary>ケースを手動で作成する（通常は不要です）</summary>
+  <form method="post" action="/a/cases" style="margin-top:10px">
+    <div class="row">
+      <input type="text" name="case_id" placeholder="ケースID（例：CASE01）" required style="width:190px">
+      <input type="text" name="client_id" placeholder="クライエント役ID（C01）" required style="width:200px">
+      <input type="text" name="counselor_id" placeholder="カウンセラーID（K01）" required style="width:200px">
+      <input type="text" name="scenario_no" placeholder="シナリオNo." title="空欄なら、クライエント役がサイトで選んだシナリオを使います" style="width:110px">
+    </div>
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;margin-top:8px;max-width:360px">
+      <span class="small muted">S1 日時</span><input type="datetime-local" name="s1">
+      <span class="small muted">S2 日時</span><input type="datetime-local" name="s2">
+      <span class="small muted">S3 日時</span><input type="datetime-local" name="s3">
+    </div>
+    <p style="margin:10px 0 0"><button class="btn sm">作成</button> <span class="small muted">日時はあとから「進捗一覧」でも変更できます</span></p>
+  </form>
+</details>
+{% include "_waitconfirm.html" %}
+{% endblock %}
+{% block scripts %}
+<script>
+
+(function () {
+  const rows = [...document.querySelectorAll('#acct tbody tr')];
+  const tabs = [...document.querySelectorAll('.acct-tabs button')];
+  const q = document.getElementById('q'), dl = document.getElementById('dl');
+  let group = '';
+  function apply() {
+    const s = q.value.trim().toLowerCase();
+    let n = 0;
+    rows.forEach(r => {
+      const hit = (!group || r.dataset.g === group) &&
+        (!s || r.dataset.id.toLowerCase().includes(s) || r.querySelector('.nm').value.toLowerCase().includes(s));
+      r.hidden = !hit; n += hit;
+    });
+    document.getElementById('nohit').hidden = n > 0;
+    tabs.forEach(b => b.classList.toggle('on', b.dataset.g === group));
+    if (dl) dl.href = '/a/users/credentials.csv' + (group ? '?group=' + group : '');
+  }
+  tabs.forEach(b => b.onclick = () => { group = b.dataset.g; history.replaceState(null, '', group ? '#' + group : location.pathname); apply(); });
+  q.addEventListener('input', apply);
+  const h = location.hash.slice(1);
+  if (tabs.some(b => b.dataset.g === h)) group = h;
+  apply();
+
+  // names: saved when the field loses focus or Enter is pressed
+  rows.forEach(r => {
+    const inp = r.querySelector('.nm');
+    async function save() {
+      const v = inp.value.trim().replace(/\s+/g, ' ');
+      if (v === r.dataset.name) return;
+      try {
+        const j = await api('/api/users/' + encodeURIComponent(r.dataset.id) + '/name', {name: v});
+        r.dataset.name = inp.value = j.name; toast(r.dataset.id + ' の氏名を保存しました');
+      } catch (e) { toast(e.message, true); }
+    }
+    inp.addEventListener('change', save);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+  });
+
+  // passwords: fetched only when someone asks (each lookup is logged), hidden again with the same button
+  const ICON = {
+    eye: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+    off: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>',
+    copy: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    ok: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+  };
+  const PW = {};
+  async function getPw(id) {
+    if (!(id in PW)) PW[id] = (await api('/api/users/' + encodeURIComponent(id) + '/password')).password;
+    return PW[id];
+  }
+  function show(r, on) {
+    const id = r.dataset.id, s = r.querySelector('.pwcell .pw'), b = r.querySelector('[data-eye]');
+    if (!s || !b) return;
+    on = on && !!PW[id];
+    s.textContent = on ? PW[id] : '••••••'; s.classList.toggle('on', on);
+    b.innerHTML = on ? ICON.off : ICON.eye; b.title = on ? '隠す' : '表示';
+    b.setAttribute('aria-label', id + (on ? ' のパスワードを隠す' : ' のパスワードを表示'));
+    r.dataset.shown = on ? '1' : '';
+  }
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return; } catch (e) {}
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove();
+    if (!ok) throw new Error('コピーできませんでした');
+  }
+  rows.forEach(r => {
+    const eyeBtn = r.querySelector('[data-eye]'), copyBtn = r.querySelector('[data-copy]');
+    if (eyeBtn) eyeBtn.onclick = async () => {
+      if (r.dataset.shown) return show(r, false);
+      try { await getPw(r.dataset.id); show(r, true); } catch (e) { toast(e.message, true); }
+    };
+    if (copyBtn) copyBtn.onclick = async () => {
+      try {
+        const pw = await getPw(r.dataset.id);
+        if (!pw) throw new Error('パスワードが保存されていません');
+        await copyText(pw);
+        toast(r.dataset.id + ' のパスワードをコピーしました');
+        copyBtn.innerHTML = ICON.ok; copyBtn.classList.add('done');
+        setTimeout(() => { copyBtn.innerHTML = ICON.copy; copyBtn.classList.remove('done'); }, 1500);
+      } catch (e) { toast(e.message, true); }
+    };
+  });
+  const all = document.getElementById('showall');
+  if (all) all.onclick = async () => {
+    const on = all.getAttribute('aria-pressed') !== 'true';
+    if (on) {
+      try { Object.assign(PW, (await api('/api/users/passwords')).passwords); }
+      catch (e) { return toast(e.message, true); }
+    }
+    rows.forEach(r => show(r, on));
+    all.setAttribute('aria-pressed', on ? 'true' : 'false');
+    all.innerHTML = (on ? ICON.off : ICON.eye) + '<span>' + (on ? 'すべて隠す' : 'すべて表示') + '</span>';
+  };
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{# ④ counsellor's prediction (2026-12-09): the ① page in counsellor mode — the same player, stop points, navigation and
+   replay range as the client's ①; only the 10 fixed points and the A items. Researchers see a preview that saves nothing. #}
+{% block title %}クライエントの状態の推測{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% block content %}
+{% if preview %}<div class="note" style="margin-bottom:14px"><b>プレビュー（研究者用）</b>：カウンセラーに表示される画面と同じです。入力は保存されません。<a href="/s/session/{{ s.id }}">セッションの詳細に戻る</a></div>{% endif %}
+<h1>④ クライエントの状態の推測　<span class="muted" style="font-size:16px">セッション {{ s.session_no }}</span></h1>
+<p class="small muted" style="margin-top:-6px">録画は、左があなた（カウンセラー）、右がクライエントです。文字起こしは自動で作成したため、聞き取りの誤りが含まれることがあります。クライエント役の評価は表示されません。</p>
+<div id="tp"><p class="muted">読み込み中…</p></div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/tp_core.js?v={{ asset_v }}"></script>
+<script>
+(function () {
+  const SID = {{ s.id|tojson }}, PREVIEW = {{ 'true' if preview else 'false' }};
+  const st = {{ kp_state|tojson }}, N = {{ kp_points|length }};
+  const v = document.createElement('video');
+  v.id = 'v'; v.controls = true; v.preload = 'metadata'; v.playsInline = true; v.src = st.video;
+  v.addEventListener('error', () => { const m = document.getElementById('vidmsg'); if (m) m.hidden = false; });
+  const MIN = Math.round(st.min_sec / 60);
+  const help = `
+      <li>評価するのは、録画の中の<b>確認ポイント（${N}か所）</b>です。<b>録画をすべて見る必要はありません。</b>「▶ 次の確認ポイントへ」を押すと、確認ポイントの1分前から再生し、確認ポイントで自動で止まります（各確認ポイントの少し前から見れば十分です）。タイムラインの印や、文字起こしの「確認ポイント」をクリックして開くこともできます。</li>
+      <li>評価するのは、<b>あなた（カウンセラー）の発言を聞き終えた時点（クライエントが話し始める前）</b>です。その時点でクライエント（役）がどのような状態だったか（気持ち・緊張・もっと話したいか）を、<b>クライエントの立場に立って推測して</b>お答えください。クライエントご本人も、同じ録画を見ながら同じ項目で評価しています。</li>
+      <li>セッションの中でクライエントの気持ちがどう変わっていったかがわかるように、<b>場面ごとの違い</b>を数字に表してください。</li>
+      <li><b>少しでもどちらかに傾いていれば ±1 以上を選んでください。0 は本当にどちらでもない時だけ選んでください。</b></li>
+      <li>録画を見ながら、ていねいに評価してください（約10〜15分）。${MIN ? `<b>評価には${MIN}分以上かけていただくようお願いしており、${MIN}分たつと提出できます</b>（このページを開いている時間です。途中で閉じても、それまでの時間は記録されます）。` : ''}</li>
+      <li>入力は自動で保存されます。途中でやめても続きから再開できます。</li>`;
+  const none = () => Promise.resolve({});
+  mountTP({
+    root: document.getElementById('tp'), video: v, utts: st.utterances, duration: st.duration, points: {{ kp_points|tojson }},
+    items: {{ kp_items|tojson }}, nSelf: 0, minHalf: 0, minGap: 0, dueText: '', who: 'counselor', helpHTML: help,
+    minSec: st.min_sec, activeSec: st.active_sec, sameWarn: 0, jumpLead: 60,
+    vidmsgHTML: '<div class="vidmsg" id="vidmsg" hidden>録画を再生できませんでした。Chrome・Safari・Edge の最新版でお試しください。解決しない場合は担当者にご連絡ください。（文字起こしは引き続き利用できます）</div>',
+    laterHTML: PREVIEW ? `<a class="btn ghost" href="/s/session/${SID}">戻る</a>` : '<a class="btn ghost" href="/k">あとで続ける</a>',
+    api: PREVIEW ? {add: none, remove: none, rate: none, submit: none} : {
+      add: () => Promise.reject(new Error('この評価では場面を選びません')),
+      remove: none,
+      rate: (id, patch) => api('/api/kpred/' + SID + '/rate/' + id, patch),
+      submit: () => api('/api/kpred/' + SID + '/submit'),
+      tick: b => api('/api/kpred/' + SID + '/tick', b),
+    },
+    toast, ask: msg => Promise.resolve(confirm(msg)),
+    onDone: () => {
+      if (PREVIEW) { toast('プレビューのため、保存・提出はされていません'); return; }
+      location.href = '/k?msg=' + encodeURIComponent('提出しました。ありがとうございました。');
+    },
+  });
+})();
+</script>
+{% endblock %}

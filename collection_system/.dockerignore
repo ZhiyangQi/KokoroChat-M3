@@ -1,0 +1,10 @@
+/data/
+.venv/
+demo/
+infra/
+scripts/
+**/__pycache__/
+*.pyc
+.DS_Store
+.git/
+secrets.local/

@@ -1,0 +1,4 @@
+# 任意：音声認識（話者別の音声ファイルから文字起こしする場合）
+# Apple Silicon の Mac なら mlx-whisper が速い。研究室の GPU サーバーなら faster-whisper。
+faster-whisper>=1.0
+# mlx-whisper>=0.4

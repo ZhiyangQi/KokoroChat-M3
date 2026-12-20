@@ -1,0 +1,36 @@
+{# A confirm dialog whose OK button unlocks after 3 s (against accidental clicks). Include once in the content block.
+   Forms: <form class="js-wait" data-title="…" data-body="…" data-ok="削除する"> ask first.
+   Scripts: if (await waitConfirm({title, body, ok})) { … } #}
+<dialog id="wcf" class="cdel">
+  <h3 style="margin-top:0" id="wcf-title"></h3>
+  <p id="wcf-body" style="white-space:pre-line"></p>
+  <p class="small muted">誤操作を防ぐため、3秒たつと「<span id="wcf-oklab"></span>」を押せるようになります。</p>
+  <div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn ghost" id="wcf-no">やめる</button><button type="button" class="btn warn" id="wcf-ok" disabled></button></div>
+</dialog>
+<script>
+(function () {
+  const dlg = document.getElementById('wcf'), ok = document.getElementById('wcf-ok');
+  let timer = null, done = null;
+  function finish(v) { clearInterval(timer); if (dlg.open) dlg.close(); const r = done; done = null; if (r) r(v); }
+  window.waitConfirm = function (o) {
+    return new Promise(resolve => {
+      done = resolve;
+      const label = o.ok || '実行する';
+      document.getElementById('wcf-title').textContent = o.title || '';
+      document.getElementById('wcf-body').textContent = o.body || '';
+      document.getElementById('wcf-oklab').textContent = label;
+      let n = 3; ok.disabled = true; ok.textContent = `${label}（${n}）`;
+      clearInterval(timer);
+      timer = setInterval(() => { n -= 1; if (n > 0) { ok.textContent = `${label}（${n}）`; } else { clearInterval(timer); ok.textContent = label; ok.disabled = false; } }, 1000);
+      dlg.showModal();
+    });
+  };
+  ok.onclick = () => { if (!ok.disabled) finish(true); };
+  document.getElementById('wcf-no').onclick = () => finish(false);
+  dlg.addEventListener('cancel', e => { e.preventDefault(); finish(false); });
+  document.querySelectorAll('form.js-wait').forEach(f => f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (await window.waitConfirm({title: f.dataset.title, body: f.dataset.body, ok: f.dataset.ok})) f.submit();
+  }));
+})();
+</script>

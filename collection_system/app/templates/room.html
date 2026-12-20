@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_recap.html" import recap_body %}
+{% block title %}{{ "通話テスト" if test else "オンラインセッション" }}{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% block content %}
+{% if test %}<h1>通話テスト{% if code %}　<span class="muted" style="font-size:16px">部屋：{{ code }}</span>{% endif %}</h1>
+<div class="note" style="margin-bottom:14px"><b>機材の確認用の通話です。録画はされません。</b>運営・事務局の方と同じ部屋に入り、映像と音声がお互いに届くかを確認してください。
+{% if not free %}運営・事務局の方には、部屋の番号「<b>{{ code }}</b>」（あなたの ID）をお伝えください。{% endif %}</div>
+{% if free %}<form method="get" action="/test-call" class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+  <label for="room-code">テストする相手の ID</label><input type="text" id="room-code" name="room" value="{{ code }}" placeholder="例：K07" style="width:140px" required>
+  <button class="btn">この部屋を開く</button><span class="small muted">相手の方も、マイページの「通話テスト」から同じ部屋（その方の ID）に入ります。</span>
+</form>{% endif %}
+{% else %}<h1>オンラインセッション　<span class="muted" style="font-size:16px">セッション {{ s.session_no }}（{{ s.scheduled_at|dt }}）</span></h1>{% endif %}
+{% if not test or (code and live_on) %}
+
+<div class="card" id="prejoin">
+  {% if recap and not recap.empty %}{# 「前回のふりかえり」: held for recap_sec seconds the first time (recap_gate in main.py) #}
+  <div class="recap-gate {{ '' if recap_force else 'soft' }}" id="recapgate">
+    {% if recap_force %}
+    <h2 style="margin-top:0">{{ '前回のふりかえり' if user.role == 'client' else '前回までのご自身の記録' }}</h2>
+    <p class="small" style="margin-top:-4px"><b>入室の前にお読みください。</b>{{ recap_sec }}秒たつと「入室する」を押せるようになります。</p>
+    {{ recap_body(recap) }}
+    {% else %}
+    <details><summary><b>{{ '前回のふりかえりを見る' if user.role == 'client' else '前回までのご自身の記録を見る' }}</b></summary>{{ recap_body(recap) }}</details>
+    {% endif %}
+  </div>
+  {% endif %}
+  <div class="grid2">
+    <div>
+      <div class="tile"><video id="preview" autoplay muted playsinline></video><div class="label">{{ me_label }}（あなた）</div></div>
+      <div class="meter" title="マイクの音量"><div id="level"></div></div>
+      <p class="small muted" style="margin:4px 0 0">話すとバーが動けば、マイクは使えています。</p>
+    </div>
+    <div>
+      <h2 style="margin-top:0">入室の前に</h2>
+      {% if prejoin_note %}{# one session's note (main.PREJOIN_NOTES, 2026-12-11) #}
+      <div class="note rolecue" style="border-left-color:var(--accent);background:#fbecea;color:#5a2418"><b>このセッションについて</b><br>{{ prejoin_note|e|replace('\n', '<br>'|safe) }}</div>{% endif %}
+      {% if not test %}{% if sc_pending %}<div class="note rolecue">シナリオの内容が一部更新されています。入室の前に<a href="/c/scenario" target="_blank">あなたのシナリオ</a>をお読みください。</div>{% endif %}
+      <div class="note rolecue"><b>カメラと場所の準備</b><br>
+        ・<b>必ず静かな場所</b>から参加してください。<br>
+        ・背景はできるだけすっきりさせ、ほかの人が映り込まないようにしてください。<br>
+        ・<b>胸から上が画面に収まる</b>ように、カメラの位置を調整してください（左のカメラ映像で確認できます）。<br>
+        ・<b>顔が明るく、はっきり映る</b>ようにしてください。窓や照明を背にせず、顔の正面から光が当たる場所に座ってください。<br>
+        ・カメラはできるだけ顔の正面に置き、<b>顔をカメラのほうに向けて</b>話してください（横を向いたまま・うつむいたままにならないように）。マスクなどで顔を隠さないでください。
+      </div>
+      <div class="note rolecue"><b>入室した時点から、ロールプレイの役として話してください。</b>{% if user.role == 'client' %}セッション中はシナリオを見ずに話してください。{% endif %}<br>
+        あいさつも役のままで行い、研究・録画・システムについての話や雑談はしないでください。セッションが終わったら、そのまま退出してください（音声が聞こえないなど、通話の不具合でやむを得ない場合を除きます）。
+      </div>
+      <div class="note">
+        {% if recording %}<b>このセッションは録画されます。</b>録画は、クライエント役とカウンセラーの2人がそろうと自動で始まり、どちらかが退出すると止まります。画面に「● 録画中」が出てから、セッションを始めてください。<br>{% endif %}
+        <b>時間は、2人がそろった時点から計り始めます。予定の時刻ちょうどを待たずに、2人がそろったらすぐにセッションを始めてください。</b><br>
+        <b>セッションは{{ target_min }}分以内を目安に</b>終えてください。経過時間は画面の下に出て、{{ remind_min }}分になるとお知らせが表示されます。<br>
+        イヤホン（またはヘッドホン）の使用をおすすめします。
+      </div>{% else %}
+      <div class="note rolecue"><b>カメラと場所の準備</b><br>
+        ・<b>必ず静かな場所</b>から参加してください。<br>
+        ・背景はできるだけすっきりさせ、ほかの人が映り込まないようにしてください。<br>
+        ・<b>胸から上が画面に収まる</b>ように、カメラの位置を調整してください（左のカメラ映像で確認できます）。<br>
+        ・<b>顔が明るく、はっきり映る</b>ようにしてください。窓や照明を背にせず、顔の正面から光が当たる場所に座ってください。<br>
+        ・カメラはできるだけ顔の正面に置き、<b>顔をカメラのほうに向けて</b>話してください（横を向いたまま・うつむいたままにならないように）。マスクなどで顔を隠さないでください。
+      </div>{% endif %}
+      <p><label class="small muted" for="cam">カメラ</label><br><select id="cam" style="width:100%"></select></p>
+      <p><label class="small muted" for="mic">マイク</label><br><select id="mic" style="width:100%"></select></p>
+      <div class="flash err" id="permerr" hidden>カメラまたはマイクを使えません。ブラウザのアドレスバーの左側にある設定から、カメラとマイクを「許可」にしてから、このページを再読み込みしてください。</div>
+      <div id="netgate" class="note" hidden style="margin-bottom:10px"></div>{# entry checks (room.js, 2026-12-10) #}
+      <button class="btn big" type="button" id="join" disabled>入室する</button>
+      <a class="btn ghost" href="{{ home }}" style="margin-left:6px">マイページへ戻る</a>
+    </div>
+  </div>
+</div>
+
+<div id="call" hidden>
+  <div class="stage">
+    <div class="remind" id="remind" role="status" hidden><span id="remind-msg"></span><button type="button" class="btn ghost sm" id="remind-x">閉じる</button></div>
+    <div class="tile remote"><video id="rv" autoplay playsinline></video><div class="wait" id="wait">{{ other_label }}の入室を待っています…</div>
+      <div class="label" id="rlabel">{{ other_label }}</div></div>
+    <div class="tile local"><video id="lv" autoplay muted playsinline></video><div class="label">あなた</div></div>
+  </div>
+  <div class="callbar">
+    <span class="recbadge" id="rec" hidden>● 録画中</span>
+    <span class="recwait" id="recwait" hidden></span>
+    <span class="calltime" id="timer" title="2人がそろってからの経過時間（目安 {{ target_min }}分以内）"></span>
+    <span class="small" id="conn"></span>
+    <span style="flex:1"></span>
+    <button class="btn ghost" type="button" id="mic-t">マイクをオフ</button>
+    <button class="btn ghost" type="button" id="cam-t">カメラをオフ</button>
+    <button class="btn warn" type="button" id="leave">退出する</button>
+  </div>
+  <button class="btn" type="button" id="audio-unlock" hidden style="margin-top:10px">相手の音声を再生する</button>
+</div>
+
+<div class="card" id="left" hidden>
+  <h2 style="margin-top:0" id="left-title">退出しました</h2>
+  <p id="left-msg">{% if test %}通話テストを終えました。もう一度確認するときは「もう一度入室する」を押してください。{% elif user.role == 'client' %}セッションが終わると、録画の準備に10分ほどかかります。その間に、マイページから「② セッション後アンケート」にお答えください。準備ができると「① 録画を見ながらの時点評価」が開けるようになります。<b>① は記憶が新しいうちに行うことが大切なので、準備ができたらすぐに（遅くとも当日中に）始めてください。</b>{% else %}セッションが終わったら、マイページからセッション後の評価をお願いします。{% endif %}</p>
+  <button class="btn" type="button" id="rejoin">もう一度入室する</button>
+  <a class="btn ghost" href="{{ home }}" style="margin-left:6px">マイページへ戻る</a>
+</div>
+<audio id="ra" autoplay></audio>
+{% elif test and code %}<div class="flash err">いまはオンライン通話を使えません。</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if not test or (code and live_on) %}
+<script src="/static/vendor/livekit-client-2.22.3.umd.js"></script>
+<script>const SID = {{ s.id|tojson }}, OTHER = {{ other_label|tojson }}, REC = {{ recording|tojson }}, ROLE = {{ user.role|tojson }},
+  REMIND_MIN = {{ remind_min|tojson }}, TARGET_MIN = {{ target_min|tojson }}, TOKEN_URL = {{ (token_url or none)|tojson }},
+  RECAP_WAIT = {{ (recap_sec if recap_force else 0)|tojson }};</script>
+<script src="/static/netprobe.js?v={{ asset_v }}"></script>
+<script>const NETGATE = {{ netgate|tojson }};</script>
+<script src="/static/room.js?v={{ asset_v }}"></script>
+{% endif %}{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}参加できる時間{% endblock %}
+{% block content %}
+<p><a href="/c">← マイページに戻る</a></p>
+<h1>参加できる時間（毎週）</h1>
+<div class="note" style="margin-bottom:14px">
+  <b>選ぶのは、カウンセラーとオンラインで対話できる時間です</b>（1回の対話は約40〜50分）。<br>
+  <b>対話が終わったあと、評価のために40分ほどの時間が必要です。</b>その時間も空けておいてください。<br>
+  ・3回のセッションは、原則として毎週同じ曜日・同じ時刻に行います（約1週間ごと）。期間中、毎週参加できる時間を選んでください。<br>
+  ・30分ごとのマスです。開始時刻から{{ block }}分続けて空いている時間が、カウンセラーに「開始できる時刻」として示されます。<br>
+  ・できるだけ多く選んでください。選んだ時間が多いほど、カウンセラーと日程が合いやすくなります。担当のカウンセラーが、この中から開始時刻を決めます。
+</div>
+{% if weekly %}<div class="flash ok">日程は決まっています：<b>{{ weekly }}</b>。変更が必要なときは、{% if messages_on() %}<a href="/m/{{ case.id }}">メッセージ</a>{% else %}チャットツール{% endif %}でカウンセラーにご相談ください。</div>
+{% elif case %}<div class="flash ok">担当のカウンセラー（{{ case.counselor_id }}）が決まりました。日程は{% if messages_on() %}<a href="/m/{{ case.id }}">メッセージ</a>{% else %}チャットツール{% endif %}で相談できます。</div>{% endif %}
+
+<div class="card av-card">
+  <div class="av-tools">
+    <span class="small muted">マスを押すと選択／解除。マウスならドラッグでまとめて選べます。曜日や時刻を押すと、その列・行をまとめて切り替えます。</span>
+    <button type="button" class="btn ghost sm" id="clear">すべて解除</button>
+  </div>
+  <div class="av-wrap">
+    <table class="av" id="grid">
+      <thead><tr><th></th>{% for d in days %}<th class="day" data-d="{{ loop.index0 }}">{{ d }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for t in times %}<tr class="{{ 'hour' if t.endswith(':00') }}">
+        <th class="tm" data-t="{{ t }}">{{ t if t.endswith(':00') else '' }}</th>
+        {% for d in days %}<td data-s="{{ loop.index0 }}-{{ t.replace(':', '') }}"></td>{% endfor %}
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <p class="small" id="summary" style="margin:10px 0 0"></p>
+  <p style="margin:14px 0 6px"><label for="note" class="small muted">参加できない日・補足（任意）　例：11月23日の週は参加できません／20時以降は家族がいるので静かな場所が必要</label></p>
+  <textarea id="note" rows="3" maxlength="500" style="width:100%">{{ note }}</textarea>
+  <p style="margin:12px 0 0"><button class="btn big" type="button" id="save">保存する</button>
+    <span class="small muted" id="saved" style="margin-left:10px">{% if at %}最終保存：{{ at|dt }}{% endif %}</span></p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const sel = new Set({{ slots|tojson }}), BLOCK = {{ block }};
+const grid = document.getElementById('grid'), cells = [...grid.querySelectorAll('td[data-s]')];
+let dirty = false, painting = null;
+function mins(s) { return +s.slice(2, 4) * 60 + +s.slice(4, 6); }
+function slot(d, m) { return `${d}-${String(Math.floor(m / 60)).padStart(2, '0')}${String(m % 60).padStart(2, '0')}`; }
+function starts() {
+  let n = 0;
+  for (const s of sel) { let ok = true; for (let k = 0; k < BLOCK / 30; k++) ok = ok && sel.has(slot(s[0], mins(s) + k * 30)); n += ok; }
+  return n;
+}
+function draw() {
+  cells.forEach(c => c.classList.toggle('on', sel.has(c.dataset.s)));
+  const n = starts();
+  document.getElementById('summary').innerHTML = sel.size
+    ? `選んだ時間：<b>合計 ${(sel.size / 2).toFixed(1).replace('.0', '')} 時間</b>　／　開始できる時刻：<b>${n} 通り</b>` +
+      (n ? '' : `　<span class="badge err">${BLOCK}分以上続けて空いている時間を選んでください</span>`)
+    : '<span class="muted">まだ選ばれていません</span>';
+}
+function set(s, on) { on ? sel.add(s) : sel.delete(s); dirty = true; }
+cells.forEach(c => {
+  c.addEventListener('pointerdown', e => {
+    painting = !sel.has(c.dataset.s); set(c.dataset.s, painting); draw();
+    if (e.pointerType !== 'mouse') painting = null;  // touch: tap only, so the page can still scroll
+  });
+  c.addEventListener('pointerenter', () => { if (painting !== null) { set(c.dataset.s, painting); draw(); } });
+});
+window.addEventListener('pointerup', () => { painting = null; });
+grid.querySelectorAll('th.day').forEach(h => h.onclick = () => {
+  const col = cells.filter(c => c.dataset.s[0] === h.dataset.d), on = !col.every(c => sel.has(c.dataset.s));
+  col.forEach(c => set(c.dataset.s, on)); draw();
+});
+grid.querySelectorAll('th.tm').forEach(h => h.onclick = () => {
+  const row = [...h.parentElement.querySelectorAll('td')], on = !row.every(c => sel.has(c.dataset.s));
+  row.forEach(c => set(c.dataset.s, on)); draw();
+});
+document.getElementById('clear').onclick = () => { if (sel.size && confirm('選んだ時間をすべて解除しますか？')) { sel.clear(); dirty = true; draw(); } };
+document.getElementById('note').oninput = () => { dirty = true; };
+document.getElementById('save').onclick = async () => {
+  try {
+    const j = await api('/api/availability', {slots: [...sel], note: document.getElementById('note').value});
+    dirty = false;
+    document.getElementById('saved').textContent = '保存しました';
+    toast(j.starts ? '保存しました' : '保存しました（開始できる時刻がありません）', !j.starts);
+  } catch (e) { toast(e.message, true); }
+};
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+draw();
+</script>
+{% endblock %}

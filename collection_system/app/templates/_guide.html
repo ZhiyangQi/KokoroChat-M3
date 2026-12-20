@@ -1,0 +1,8 @@
+{# Shared layout pieces for the user guides #}
+{% macro fig(src, caption, narrow=False) %}
+<figure class="g-fig{{ ' narrow' if narrow }}"><img src="/static/guide/{{ src }}" alt="{{ caption }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>
+{% endmacro %}
+
+{% macro point(title) %}<div class="g-point"><b>{{ title }}</b>{{ caller() }}</div>{% endmacro %}
+
+{% macro faq(q) %}<details class="g-faq"><summary>{{ q }}</summary><div>{{ caller() }}</div></details>{% endmacro %}

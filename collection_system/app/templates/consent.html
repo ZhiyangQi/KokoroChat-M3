@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_consent.html" as CS %}
+{% block title %}研究参加の同意{% endblock %}
+{% block content %}
+<h1>研究参加の同意</h1>
+{% if ethics_no %}<p class="small muted" style="margin:-6px 0 12px">倫理審査委員会　承認番号：{{ ethics_no }}</p>{% endif %}
+<div class="note" style="margin-bottom:16px">
+  本研究に参加いただく前に、下の<b>研究説明文書</b>と<b>研究参加同意書</b>をお読みください。すべての項目をご確認のうえ、氏名（本名）を入力して同意していただくと、マイページが使えるようになります（同意されるまで、面接（ビデオ通話）や録画は行われません）。<br>
+  わからない点は、{{ "上の「お問い合わせ」から質問できます" if support_on() else "チャットツールで運営にご質問ください" }}。参加されない場合は、このまま「ログアウト」してください。参加しなくても、不利益を受けることはありません。
+</div>
+
+<div class="card">
+  <h2>研究説明文書</h2>
+  <div class="cs-doc" tabindex="0" aria-label="研究説明文書">{{ CS.blocks(C.explanation, role=user.role) }}</div>
+</div>
+
+<form method="post" action="/consent" class="card" id="cs-form">
+  <h2>研究参加同意書</h2>
+  <input type="hidden" name="sha" value="{{ C.sha256 }}">
+  <div class="cs-doc cs-consent">{{ CS.blocks(C.consent, form=True, C=C, user=user, today=today) }}</div>
+  <div class="cs-submit">
+    <span class="small muted" id="cs-left"></span>
+    <button class="btn" id="cs-go" disabled>同意して署名する</button>
+  </div>
+  <p class="small muted" style="margin:8px 0 0">管理番号：{{ ethics_no }}</p>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const f = document.getElementById('cs-form'), go = document.getElementById('cs-go'), left = document.getElementById('cs-left');
+  const boxes = [...f.querySelectorAll('input[type=checkbox]')], name = document.getElementById('cs-name');
+  function upd() {
+    const n = boxes.filter(b => !b.checked).length, noName = !name.value.trim();
+    go.disabled = n > 0 || noName;
+    left.textContent = n ? `確認していない項目があと ${n} つあります` : (noName ? '氏名を入力してください' : 'この内容で同意します');
+  }
+  f.addEventListener('input', upd); f.addEventListener('change', upd); upd();
+  f.addEventListener('submit', e => { if (!confirm('この内容で研究への参加に同意します。よろしいですか？')) e.preventDefault(); });
+})();
+</script>
+{% endblock %}

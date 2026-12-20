@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}マイページ{% endblock %}
+{% block content %}
+<h1>マイページ</h1>
+<p class="small" style="margin-top:-6px">はじめての方は、上の「<a href="/guide/client">使い方</a>」をご覧ください。わからないことは、{% if support_on() %}「<a href="/support">お問い合わせ</a>」から運営にご連絡ください{% else %}チャットツールで運営にご連絡ください{% endif %}。</p>
+{% if support_badge %}<div class="flash ok">運営事務局から返信があります。<a href="/support">お問い合わせを開く</a></div>{% endif %}
+{% set dc = user.device_check %}
+<div class="card sess">
+  <div class="head"><div class="no">機材チェック</div><div class="muted small">カメラ・マイク・音・通信</div></div>
+  <div><div class="task">
+    <span class="name">セッションで使うパソコンの確認</span>
+    <span class="state">{% if dc and dc.ok %}<span class="badge ok">確認済み</span> <span class="small muted">{{ dc.at|dt }}</span>
+      {% elif dc %}<span class="badge err">要確認</span> <span class="small muted">うまくいかなかった項目があります</span>
+      {% else %}<span class="badge todo">未確認</span> <span class="small muted">最初のセッションまでに一度確認してください（約3分）</span>{% endif %}</span>
+    <a class="btn {{ 'ghost' if dc and dc.ok }}" href="/check">{{ 'もう一度確認する' if dc else '確認する' }}</a>
+  </div><div class="task">
+    <span class="name">運営・事務局との通話テスト</span>
+    <span class="state"><span class="small muted">運営・事務局の方と実際に通話して、映像と音声を確認できます（録画はされません）</span></span>
+    <a class="btn ghost" href="/test-call">通話テスト</a>
+  </div></div>
+</div>
+<div class="card sess">
+  <div class="head"><div class="no">シナリオ</div><div class="muted small">演じる人物</div></div>
+  <div><div class="task">
+    {% if my_scenario %}
+    <span class="name">No.{{ my_scenario.no }}　{{ my_scenario.age }}・{{ my_scenario.topic_label or my_scenario.topic }}</span>
+    {% if sc_pending %}<span class="state"><span class="badge todo">内容を更新しました</span> <span class="small muted">シナリオの内容を一部調整しました。「読む」から変更点をご確認ください</span></span>
+    <a class="btn" href="/c/scenario">読む</a>
+    {% else %}<span class="state"><span class="badge ok">決定済み</span> <span class="small muted">{{ my_scenario.intro }}</span></span>
+    <a class="btn ghost" href="/c/scenario">読む</a>{% endif %}
+    {% elif scenario_open %}
+    <span class="name">演じる人物を選ぶ</span>
+    <span class="state"><span class="badge todo">未選択</span> <span class="small muted">最初のセッションまでに選んでください</span></span>
+    <a class="btn" href="/c/scenario">選ぶ</a>
+    {% else %}
+    <span class="name">演じる人物を選ぶ</span>
+    <span class="state"><span class="badge">まだ選べません</span> <span class="small muted">選べるようになったら運営からご連絡します</span></span>
+    {% endif %}
+  </div></div>
+</div>
+<div class="card sess">
+  <div class="head"><div class="no">日程</div><div class="muted small">参加できる時間と担当</div></div>
+  <div>
+    <div class="task">
+      <span class="name">参加できる時間（毎週）</span>
+      <span class="state">{% if av_hours %}<span class="badge ok">登録済み</span> <span class="small muted">合計 {{ av_hours|round(1)|string|replace('.0', '') }} 時間{% if not case %}・担当のカウンセラーが決まるのを待っています{% endif %}</span>
+        {% else %}<span class="badge todo">未登録</span> <span class="small muted">カウンセラーと対話できる時間を選んでください</span>{% endif %}</span>
+      <a class="btn {{ 'ghost' if av_hours }}" href="/c/availability">{{ '見る・変更する' if av_hours else '登録する' }}</a>
+    </div>
+    {% if case %}
+    <div class="task">
+      <span class="name">担当カウンセラー {{ case.counselor_id }}</span>
+      <span class="state">{% if weekly %}<span class="badge ok">日程決定</span> <b>{{ weekly }}</b>{% else %}<span class="badge todo">日程を調整中</span>{% endif %}
+        {% if n_unread %}<span class="badge err" style="margin-left:6px">新しいメッセージ {{ n_unread }}件</span>{% endif %}
+        {% if not messages_on() %}<br><span class="small muted">カウンセラーとの連絡（あいさつ・日程の相談・遅刻やキャンセル）は、運営からご案内するチャットツールで行ってください。</span>{% endif %}</span>
+      {% if messages_on() %}<a class="btn {{ 'ghost' if not n_unread }}" href="/m/{{ case.id }}">メッセージ</a>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+<p class="muted">各セッションの後に、次の2つの評価をお願いします。</p>
+<div class="note" style="margin-bottom:18px">
+  <b>② セッション後アンケート</b>：セッションが終わったらすぐに回答してください（約5分）。<br>
+  <b>① 録画を見ながらの時点評価</b>：録画の準備ができたら（セッション終了から10分ほど）開けるようになります。<b>記憶が新しいうちに、準備ができたらすぐに始めてください</b>（約40〜50分。{{ tp_min }}分以上かけていただくようお願いしています。遅くとも表示された期限までに）。
+</div>
+{% for v in sessions %}{% set s = v.s %}
+<div class="card sess">
+  <div class="head">
+    <div class="no">セッション {{ s.session_no }}</div>
+    <div class="muted small">{{ s.scheduled_at|dt if s.scheduled_at else '日時未定' }}</div>
+    {% if s.status in ('absent', 'cancelled') %}<span class="badge err">{{ STATUS_LABEL[s.status] }}</span>{% endif %}
+  </div>
+  <div>
+    {% if v.recap and s.status not in ('absent', 'cancelled') %}
+    <div class="task">
+      <span class="name">前回のふりかえり</span>
+      <span class="state"><span class="small muted">前回のセッションの要約（AI が自動で作成）です。セッションの前に読んで、前回の内容を思い出す参考にしてください（入室するときにも表示されます）</span></span>
+      <a class="btn ghost" href="/recap/{{ s.id }}">読む</a>
+    </div>
+    {% endif %}
+    {% if live_enabled() and s.scheduled_at and s.status == 'scheduled' %}
+    <div class="task">
+      <span class="name">オンラインセッション</span>
+      <span class="state">{% if v.call_open %}<span class="badge info">いつでも入室できます</span>{% else %}<span class="badge">{{ v.call_block }}</span>{% endif %}
+        <br><span class="urlbox">通話の URL <code>{{ base }}/room/{{ s.id }}</code><button type="button" class="linkbtn" data-copy-text="{{ base }}/room/{{ s.id }}">コピー</button></span></span>
+      {% if v.call_open %}<a class="btn" href="/room/{{ s.id }}">通話に参加</a>{% endif %}
+    </div>
+    {% endif %}
+    <div class="task">
+      <span class="name">② セッション後アンケート</span>
+      <span class="state">
+        {% if v.form_client == 'done' %}<span class="badge ok">提出済み</span>
+        {% elif not v.form_open %}<span class="badge">セッション（{{ AUTO_DONE_MIN }}分以上）のあとに回答できます</span>
+        {% elif v.form_client == 'draft' %}<span class="badge todo">回答途中</span>
+        {% else %}<span class="badge todo">未回答</span>{% endif %}
+      </span>
+      {% if v.form_open and v.form_client != 'done' %}<a class="btn" href="/c/s/{{ s.id }}/form">回答する</a>
+      {% elif v.form_client == 'done' %}<a class="btn ghost sm" href="/c/s/{{ s.id }}/form">回答を見る</a>{% endif %}
+    </div>
+    <div class="task">
+      <span class="name">① 録画を見ながらの時点評価</span>
+      <span class="state">
+        {% if v.tp == 'done' %}<span class="badge ok">提出済み</span>
+        {% elif v.tp == 'absent' %}<span class="badge">対象外</span>
+        {% elif v.tp == 'waiting' and proc_trouble(s) == 'problem' %}<span class="badge todo">録画の準備で問題が起きています</span>
+        {% elif v.tp == 'waiting' and proc_trouble(s) == 'slow' %}<span class="badge info">録画の準備に、いつもより時間がかかっています</span>
+        {% elif v.tp == 'waiting' and s.proc_status == 'processing' %}<span class="badge info">録画を準備しています（通常、セッション終了から10分ほどで開けます）</span>
+        {% elif v.tp == 'waiting' %}<span class="badge">録画の準備中です（準備ができると開けます）</span>
+        {% else %}<span class="badge todo">選んだ場面 {{ v.n_self }} / {{ N_SELF }}・評価済み {{ v.n_rated }} / {{ v.n_fixed + N_SELF }}</span>{% endif %}
+        {% if v.tp == 'open' %}<span class="small {{ 'flash err' if v.overdue else 'muted' }}" style="margin-left:8px;padding:2px 6px">期限 {{ s.due_at|dt }}</span>{% endif %}
+      </span>
+      {% if v.tp == 'open' %}<a class="btn" href="/c/s/{{ s.id }}/tp">{{ '始める' if v.n_rated == 0 and v.n_self == 0 else '続ける' }}</a>{% endif %}
+    </div>
+    {% if v.tp == 'waiting' and proc_trouble(s) in ('problem', 'slow') %}<div class="note small" style="margin:6px 0 0">
+      {% if proc_trouble(s) == 'problem' %}録画の準備で問題が起きたため、運営で対応しています。お手数ですが、しばらくしてからもう一度このページをご確認ください（準備ができると「始める」ボタンが表示されます）。
+      {% else %}録画の準備に、いつもより時間がかかっています。しばらくしてからもう一度このページをご確認ください（準備ができると「始める」ボタンが表示されます）。{% endif %}
+      ① の期限は、録画の準備ができた時点から{{ deadline_hours }}時間です。{% if v.form_open and v.form_client != 'done' %}② は先に回答できます。{% endif %}
+    </div>{% endif %}
+  </div>
+</div>
+{% else %}
+<div class="card muted">まだセッションが登録されていません。</div>
+{% endfor %}
+{% if consent_on() and user.consent_at %}<p class="small muted" style="margin-top:24px"><a href="/consent/copy">同意書の控え</a>（研究参加の同意の内容を確認・保存できます）</p>{% endif %}
+{% if profile_required(user) %}<p class="small muted" style="margin-top:{{ 6 if consent_on() and user.consent_at else 24 }}px"><a href="/profile">参加者アンケートの回答</a>（性別・年代など。確認・変更できます）</p>{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if sessions|selectattr('s.proc_status', 'in', ['processing', 'error', 'short'])|list %}
+<script>setTimeout(() => { if (!document.hidden) location.reload(); else document.addEventListener('visibilitychange', () => location.reload(), {once: true}); }, 60000);</script>
+{% endif %}
+{% endblock %}

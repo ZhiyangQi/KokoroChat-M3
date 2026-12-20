@@ -1,0 +1,51 @@
+# Syncs the dataset cards and small files under hf/ to the Hugging Face dataset repos.
+# hf/KokoroChat-M3/    -> https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3
+# hf/KokoroChat-M3-Video/ -> https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video
+# Requires a repository secret named HF_TOKEN (Settings > Secrets and variables > Actions).
+# Large video/audio files are uploaded separately with `hf upload-large-folder`, not through this workflow.
+
+name: Sync to Hugging Face
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "hf/**"
+      - ".github/workflows/sync-to-hf.yml"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Upload to Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "HF_TOKEN secret is not set; skipping sync."
+            exit 0
+          fi
+          pip install --quiet "huggingface_hub>=0.34"
+          # upload_folder (unlike `hf upload`) does not try to create the repo,
+          # so a fine-grained token with write access to these two repos is enough.
+          python - <<'EOF'
+          import os
+          from huggingface_hub import HfApi
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          sha = os.environ["GITHUB_SHA"][:7]
+
+          for repo in ["KokoroChat-M3", "KokoroChat-M3-Video"]:
+              path = f"hf/{repo}"
+              if os.path.isdir(path):
+                  info = api.upload_folder(
+                      repo_id=f"ZhiyangQi/{repo}",
+                      repo_type="dataset",
+                      folder_path=path,
+                      commit_message=f"Sync from GitHub {sha}",
+                  )
+                  print(repo, "->", info.commit_url)
+          EOF

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}ログイン{% endblock %}
+{% block content %}
+<div class="login card">
+  <h1>ログイン</h1>
+  <p class="muted small">お知らせした ID とパスワードを入力してください。</p>
+  <form method="post" action="/login">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <p><label class="small muted" for="uid">ID</label><br>
+      <input type="text" id="uid" name="uid" value="{{ uid }}" placeholder="例：C01" autocomplete="username" autocapitalize="characters" spellcheck="false" required></p>
+    <p><label class="small muted" for="password">パスワード（6文字・大文字と小文字を区別します）</label><br>
+      <input type="password" id="password" name="password" autocomplete="current-password" spellcheck="false" required {% if uid %}autofocus{% endif %}></p>
+    <p><button class="btn big" style="width:100%">ログイン</button></p>
+  </form>
+{% if support_on() %}
+  <details class="small"{% if help %} open{% endif %} style="margin:0 0 12px">
+    <summary style="cursor:pointer;color:var(--blue)">ログインできないとき（パスワードを忘れた など）</summary>
+    <form method="post" action="/support/public" style="margin-top:8px">
+      <p style="margin:0 0 6px">ID と内容を送ってください。運営から、参加のご案内でお使いの連絡先にご連絡します。</p>
+      <p style="margin:0 0 6px"><input type="text" name="uid" placeholder="ID（例：C01）" maxlength="20" required style="width:100%"></p>
+      <p style="margin:0 0 6px"><textarea name="text" rows="3" maxlength="1000" placeholder="内容（例：パスワードを忘れました）" required style="width:100%"></textarea></p>
+      <button class="btn ghost sm">送信</button>
+    </form>
+  </details>
+{% else %}
+  <p class="small" style="margin:0 0 12px">ログインできないとき（パスワードを忘れた など）は、チャットツールで運営にご連絡ください。</p>
+{% endif %}
+  <p class="small" style="margin-bottom:0">はじめての方へ：<a href="/guide/client">クライエント役の方の使い方</a>　／　<a href="/guide/counselor">カウンセラーの方の使い方</a></p>
+</div>
+{% endblock %}

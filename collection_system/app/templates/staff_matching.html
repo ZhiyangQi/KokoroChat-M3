@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}マッチング状況{% endblock %}
+{% block content %}
+<h1>マッチング状況</h1>
+{% set n_av = rows|selectattr('av_at')|list|length %}{% set n_case = rows|selectattr('case')|list|length %}{% set n_fix = rows|selectattr('weekly')|list|length %}
+<div class="stats">
+  <div class="stat"><div class="v">{{ rows|length }}</div><div class="k">クライエント役</div></div>
+  <div class="stat {{ 'alert' if n_av < rows|length }}"><div class="v">{{ n_av }}</div><div class="k">参加できる時間を登録済み</div></div>
+  <div class="stat"><div class="v">{{ n_case }}</div><div class="k">担当カウンセラー決定</div></div>
+  <div class="stat"><div class="v">{{ n_fix }}</div><div class="k">毎週の日程決定</div></div>
+</div>
+<div class="card">
+  <h2>カウンセラーの担当人数</h2>
+  <div class="chips">{% for c in counselors %}<span class="chip{{ ' ok' if c.n >= cap }}">{{ c.id }} <b>{{ c.n }}/{{ cap }}</b></span>{% else %}<span class="muted">カウンセラーがいません</span>{% endfor %}</div>
+</div>
+<div class="card">
+  <h2>クライエント役ごとの状況</h2>
+  <div class="tablewrap"><table class="list">
+    <thead><tr><th>クライエント役</th><th>シナリオ</th><th>参加できる時間</th><th>担当カウンセラー</th><th>日程</th><th>最終アクセス</th>{% if messages_on() %}<th>メッセージ</th>{% endif %}<th>機材チェック</th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td><b>{{ r.id }}</b></td>
+      <td class="small">{% if r.sc %}{{ r.sc.topic }}・{{ r.sc.age }}{% if r.sc_pending %} <span class="badge todo" title="シナリオを更新したあと、ご本人がまだ「確認しました」を押していません">更新・未確認</span>{% endif %}{% else %}<span class="muted">未選択</span>{% endif %}</td>
+      <td class="small">{% if r.av_at %}{{ r.hours|round(1)|string|replace('.0', '') }} 時間（{{ r.av_at|dt }}）{% if r.wait is not none %} <span class="badge {{ 'err' if r.wait >= 3 else 'todo' }}" title="時間を登録してから、担当が決まるまでの日数">{{ '本日登録' if r.wait == 0 else r.wait ~ '日待ち' }}</span>{% endif %}{% else %}<span class="badge todo">未登録</span>{% endif %}</td>
+      <td style="white-space:nowrap">{{ r.case.counselor_id if r.case else '—' }}
+        {% if r.case and not r.locked %}<form method="post" action="/s/case/{{ r.case.id }}/release" style="display:inline" class="js-wait"
+          data-title="{{ r.id }} と {{ r.case.counselor_id }} のマッチングを解除しますか？"
+          data-body="決まっている3回のセッションの日程も取り消されます。&#10;{{ r.id }} はシナリオと参加できる時間はそのままで、カウンセラーが選べる一覧に戻ります。&#10;解除したことは、チャットツールで2人にお伝えください。"
+          data-ok="解除する"><button class="btn sm ghost">解除</button></form>{% endif %}</td>
+      <td class="small">{% if r.weekly %}{{ r.weekly }}{% elif r.case %}<span class="badge todo">調整中</span>{% else %}—{% endif %}</td>
+      <td class="small" style="white-space:nowrap">{{ r.seen|dt if r.seen else '—' }}{% if r.unseen and not r.locked %}<br><span class="badge err" title="担当が決まったあと、ご本人がまだサイトを開いていません。日程を見ていない可能性があります">マッチング後 未アクセス</span>{% endif %}</td>
+      {% if messages_on() %}<td class="small">{% if r.case %}<a href="/m/{{ r.case.id }}">{{ r.n_msgs }}件</a>{% if r.last_msg %}<span class="muted">（最新 {{ r.last_msg|dt }}）</span>{% endif %}{% else %}—{% endif %}</td>{% endif %}
+      <td class="small">{% if r.dc and r.dc.ok %}<span class="badge ok" title="{{ r.dc.at|dt }}{% if dc_note(r.dc) %} ／ {{ dc_note(r.dc) }}{% endif %}">OK</span>{% if (r.dc.net or {}).grade == 'warn' %} <span class="badge todo" title="{{ dc_note(r.dc) }}">通信注意</span>{% endif %}{% elif r.dc %}<span class="badge err" title="{{ r.dc.at|dt }}{% if dc_note(r.dc) %} ／ {{ dc_note(r.dc) }}{% endif %}">要確認</span>{% else %}<span class="badge todo">未</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div>
+</div>
+{% include "_waitconfirm.html" %}
+{% endblock %}

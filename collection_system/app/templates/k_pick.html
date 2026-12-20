@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ client.id }} の日程{% endblock %}
+{% block content %}
+<p><a href="{{ '/k' if case else '/k/clients' }}">← {{ 'マイページ' if case else 'クライエント役の一覧' }}に戻る</a></p>
+<h1>クライエント役 {{ client.id }}{% if case %} の日程{% endif %}</h1>
+<div class="card">
+  <div class="sc-meta">
+    {% if sc %}<span class="badge info">{{ sc.topic }}</span><span>演じる人物の年代：{{ sc.age }}</span>{% else %}<span class="badge">シナリオ未選択</span>{% endif %}
+    {% if case %}<span class="dot">・</span><span>{{ '日程：' ~ ('毎週' ~ days[weekly.weekday] ~ '曜 ' ~ weekly.time ~ '〜（初回 ' ~ weekly.first ~ '）') if weekly else '日程未定' }}</span>{% endif %}
+  </div>
+  {% if note %}<p class="small" style="margin:8px 0 0"><b>クライエント役の補足：</b>{{ note }}</p>{% endif %}
+  {% if case and messages_on() %}<p style="margin:10px 0 0"><a class="btn ghost sm" href="/m/{{ case.id }}">メッセージ</a></p>{% endif %}
+</div>
+
+<div class="grid2 kp">
+  <div class="card">
+    <h2>参加できる時間（毎週）</h2>
+    <p class="small muted" style="margin-top:0">
+      <span class="lg on"></span> 参加できる　<span class="lg start"></span> ここから{{ block }}分あいている（開始できる）　<span class="lg pick"></span> 選んだ時間　<span class="lg mine"></span> ご自身の担当中の時間</p>
+    <div class="av-wrap">
+      <table class="av ro" id="grid">
+        <thead><tr><th></th>{% for d in days %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for t in times %}<tr class="{{ 'hour' if t.endswith(':00') }}">
+          <th class="tm">{{ t if t.endswith(':00') else '' }}</th>
+          {% for d in days %}{% set sid = loop.index0 ~ '-' ~ t.replace(':', '') %}<td data-s="{{ sid }}" data-d="{{ loop.index0 }}" data-t="{{ t }}"
+            class="{{ 'on' if sid in slots }}{{ ' start' if sid in starts }}"></td>{% endfor %}
+        </tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card kp-form">
+    <h2>{{ '日程を決める' if case else '担当して、日程を決める' }}</h2>
+    <p class="small muted" style="margin-top:0">時間表の <span class="lg start"></span> のマスを押すと、その時刻が入ります。3回とも同じ曜日・時刻で、1週間ごとに行います。
+      初回の日付は明日以降から選べます（当日は選べません）。{% if end %}3回目が実施期間の最終日（{{ end.month }}月{{ end.day }}日）までに終わるものだけ選べます。{% endif %}</p>
+    <form method="post" action="{{ '/k/case/' ~ case.id ~ '/schedule' if case else '/k/clients/' ~ client.id ~ '/pick' }}" id="fixform">
+      <input type="hidden" name="mode" value="fix">
+      <p><label class="small muted">曜日</label><br>
+        <select name="weekday" id="wd" required><option value="">選ぶ</option>{% for d in days %}<option value="{{ loop.index0 }}">{{ d }}曜</option>{% endfor %}</select></p>
+      <p><label class="small muted">開始時刻</label><br>
+        <select name="time" id="tm" required><option value="">選ぶ</option>{% for t in times %}<option>{{ t }}</option>{% endfor %}</select></p>
+      <p><label class="small muted">初回（セッション1）の日付</label><br>
+        <select name="first" id="first" required><option value="">先に曜日を選んでください</option></select></p>
+      <p class="small" id="plan"></p>
+      <div class="flash err small" id="outside" hidden>この時刻は、クライエント役が登録した時間の外です。クライエント役と合意できている場合だけ決めてください。
+        <label class="chk" style="margin-top:6px"><input type="checkbox" id="agree"> クライエント役と合意しています</label></div>
+      <button class="btn big" id="fixbtn" disabled>{{ 'この日程に決める' if case else '担当して、この日程に決める' }}</button>
+    </form>
+    {% if not case %}
+    <hr class="sep">
+    <form method="post" action="/k/clients/{{ client.id }}/pick" onsubmit="return confirm('{{ client.id }} を担当します。日程はあとでクライエント役と相談して決めます。よろしいですか？')">
+      <input type="hidden" name="mode" value="reserve">
+      <p class="small muted" style="margin:0 0 8px">合う時間がない、または相談してから決めたいとき：</p>
+      <button class="btn ghost">担当だけ決めて、日程はあとで相談して決める</button>
+    </form>
+    <p class="small muted" style="margin:12px 0 0">担当中：{{ n_mine }} / {{ cap }} 人</p>
+    {% else %}
+    <hr class="sep">
+    <form method="post" action="/k/case/{{ case.id }}/release" onsubmit="return confirm('{{ client.id }} の担当を外します。よろしいですか？')">
+      <button class="btn ghost sm">担当を外す</button> <span class="small muted">（セッションが始まる前だけ）</span>
+    </form>
+    {% endif %}
+    {% if mine %}<p class="small" style="margin:14px 0 0"><b>ご自身の担当中：</b>{% for m in mine %}{{ m.client }}（{{ m.weekly }}）{{ '、' if not loop.last }}{% endfor %}</p>{% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const DATES = {{ dates|tojson }}, STARTS = new Set({{ starts|tojson }}), BLOCK = {{ block }};
+const MINE = {{ mine|map(attribute='slots')|select|list|tojson }}, WEEKLY = {{ weekly|tojson }};
+const DAYS = '月火水木金土日';
+const $ = id => document.getElementById(id), cells = [...document.querySelectorAll('#grid td')];
+const sid = (d, t) => `${d}-${t.replace(':', '')}`;
+const addMin = (t, m) => { const x = +t.slice(0, 2) * 60 + +t.slice(3) + m; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+MINE.forEach(s => { for (let k = 0; k < BLOCK / 30; k++) { const c = cells.find(c => c.dataset.s === sid(s[0], addMin(s.slice(2, 4) + ':' + s.slice(4), k * 30))); if (c) c.classList.add('mine'); } });
+function fillDates() {
+  const d = $('wd').value, cur = $('first').value;
+  const md = x => `${x.getMonth() + 1}/${x.getDate()}`;
+  $('first').innerHTML = d === '' ? '<option value="">先に曜日を選んでください</option>'
+    : !DATES[d].length ? '<option value="">この曜日は、期間内に3回行える日付がありません</option>'
+    : DATES[d].map(x => { const [y, m, dd] = x.split('-'), t = new Date(+y, +m - 1, +dd + 14);
+        return `<option value="${x}">${+m}月${+dd}日（${DAYS[d]}）　→ 3回目 ${md(t)}</option>`; }).join('');
+  if (cur && [...$('first').options].some(o => o.value === cur)) $('first').value = cur;
+}
+function update() {
+  const d = $('wd').value, t = $('tm').value, f = $('first').value;
+  cells.forEach(c => c.classList.remove('pick'));
+  if (d !== '' && t) for (let k = 0; k < BLOCK / 30; k++) { const c = cells.find(c => c.dataset.s === sid(d, addMin(t, k * 30))); if (c) c.classList.add('pick'); }
+  const inside = d !== '' && t && STARTS.has(sid(d, t));
+  $('outside').hidden = !(d !== '' && t) || inside;
+  if (d !== '' && t && f) {
+    const ds = [0, 7, 14].map(k => { const x = new Date(f + 'T00:00:00'); x.setDate(x.getDate() + k); return `${x.getMonth() + 1}/${x.getDate()}`; });
+    $('plan').innerHTML = `毎週${DAYS[d]}曜 ${t}〜　<b>セッション1：${ds[0]}　セッション2：${ds[1]}　セッション3：${ds[2]}</b>`;
+  } else $('plan').textContent = '';
+  $('fixbtn').disabled = !(d !== '' && t && f && (inside || $('agree').checked));
+}
+cells.forEach(c => c.addEventListener('click', () => {
+  if (!c.classList.contains('start')) return;
+  $('wd').value = c.dataset.d; fillDates(); $('tm').value = c.dataset.t; update();
+}));
+$('wd').onchange = () => { fillDates(); update(); };
+$('tm').onchange = update; $('first').onchange = update; $('agree').onchange = update;
+$('fixform').onsubmit = () => confirm('この日程に決めます。クライエント役のマイページに表示されます。よろしいですか？');
+if (WEEKLY) { $('wd').value = WEEKLY.weekday; fillDates(); $('tm').value = WEEKLY.time; if ([...$('first').options].some(o => o.value === WEEKLY.first)) $('first').value = WEEKLY.first; }
+update();
+</script>
+{% endblock %}

@@ -1,0 +1,30 @@
+{
+ "en": {
+  "name": "English",
+  "register": "Use natural, everyday spoken American English."
+ },
+ "zh": {
+  "name": "Simplified Chinese",
+  "register": "Use Chinese as spoken in Mainland China. The counselor and the client address each other with 您, unless the original is clearly casual (plain speech without です/ます), then use 你. Do not copy Japanese kanji words whose meaning or usage differs in Chinese (such as 大丈夫, 迷惑, 我慢, 結構, 勉強); use the natural Chinese word."
+ },
+ "ko": {
+  "name": "Korean",
+  "register": "Use polite speech (해요체, or 합니다체 where the original is formal), as a counselor and a client would."
+ },
+ "es": {
+  "name": "Spanish",
+  "register": "Use neutral Spanish that reads naturally in any region. The counselor and the client address each other with usted unless the original is clearly casual."
+ },
+ "fr": {
+  "name": "French",
+  "register": "Use French as spoken in France. The counselor and the client address each other with vous."
+ },
+ "de": {
+  "name": "German",
+  "register": "Use standard German. The counselor and the client address each other with Sie."
+ },
+ "hi": {
+  "name": "Hindi",
+  "register": "Use standard Hindi in Devanagari script as it is naturally spoken in conversation, not overly Sanskritized; everyday English loanwords that Hindi speakers commonly use are fine, written in Devanagari. The counselor and the client address each other with आप. Hindi verbs and adjectives agree in gender: use the given genders for the counselor and the client."
+ }
+}

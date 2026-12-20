@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %}{% if self.title() %} | {% endif %}ロールプレイ対話収集システム</title>
+<link rel="stylesheet" href="/static/style.css?v={{ asset_v }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">ロールプレイ対話収集システム</a>
+  {% if user %}
+  <nav>
+    {% if user.role in ('vendor', 'researcher') %}<a href="/s">進捗一覧</a><a href="/s/matching">マッチング</a><a href="/s/scenarios">シナリオ</a>{% if support_on() %}<a href="/s/support">お問い合わせ{% if support_badge %}<span class="nbadge">{{ support_badge }}</span>{% endif %}</a>{% endif %}<a href="/a/users">参加者・ケース</a><a href="/a/log">操作ログ</a>{% if user.role == 'researcher' %}<a href="/a/export.zip">データ出力</a>{% endif %}<a href="/guide">使い方</a>{% endif %}
+    {% if user.role == 'client' %}<a href="/c">マイページ</a><a href="/c/scenario">シナリオ</a><a href="/c/availability">参加できる時間</a>{% if support_on() %}<a href="/support">お問い合わせ{% if support_badge %}<span class="nbadge">!</span>{% endif %}</a>{% endif %}<a href="/guide/client">使い方</a>{% endif %}
+    {% if user.role == 'counselor' %}<a href="/k">マイページ</a><a href="/k/clients">クライエント役を選ぶ</a>{% if support_on() %}<a href="/support">お問い合わせ{% if support_badge %}<span class="nbadge">!</span>{% endif %}</a>{% endif %}<a href="/guide/counselor">使い方</a>{% endif %}
+  </nav>
+  <span class="who">{{ '運営' if user.role in ('vendor', 'researcher') else ROLE_LABEL[user.role] }}　{{ user.id }}<a href="/logout">ログアウト</a></span>
+  {% endif %}
+</header>
+<main class="{% block mainclass %}{% endblock %}">
+{% if user and user.role in ('client', 'counselor') %}<div class="flash err" id="mobile-warn" hidden><b>スマートフォン・タブレットでは参加できません。</b>シナリオの選択、時間の登録、セッション、評価の入力は、すべてパソコンで行ってください。</div>
+<script>if (/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) document.getElementById('mobile-warn').hidden = false;</script>{% endif %}
+  {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+  {% if err %}<div class="flash err">{{ err }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<div class="toast" id="toast"></div>
+<script>
+function toast(msg, isErr) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(window.__tt); window.__tt = setTimeout(() => t.className = 'toast', isErr ? 4200 : 1800);
+}
+async function api(url, body) {
+  const r = await fetch(url, {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error(j.error || j.detail || ('エラー ' + r.status)); e.data = j; throw e; }
+  return j;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy-text]'); if (!b) return;
+  const t = b.dataset.copyText;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('コピーしました'), () => {
+    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove(); toast('コピーしました');
+  });
+});
+function fmtSec(x) { x = Math.round(x); const m = Math.floor(x / 60), s = x % 60; return m + ':' + String(s).padStart(2, '0'); }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

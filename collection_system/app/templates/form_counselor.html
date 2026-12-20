@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import scale6, formbar %}
+{% block title %}セッション後の記入{% endblock %}
+{% block content %}
+<h1>③ セッション後の記入　<span class="muted" style="font-size:16px">ケース {{ s.case_id }}・セッション {{ s.session_no }}</span></h1>
+<p class="muted">セッション直後にご記入ください。クライエント役の評価は表示されません。</p>
+{% if prev %}
+<details class="card help">
+  <summary>前回までのご自身の記録を見る</summary>
+  {% for p in prev %}
+  <h3>セッション {{ p.session_no }}</h3>
+  <div class="kv">
+  {% for it in items.COUNSELOR_FORM if it.section == 'C' and p.data.get(it.key) %}
+    <div class="k">{{ it.label }}</div><div style="white-space:pre-wrap">{{ p.data.get(it.key) }}</div>
+  {% endfor %}
+  </div>
+  {% endfor %}
+</details>
+{% endif %}
+<form id="f" class="card" data-sid="{{ s.id }}" data-home="/k" data-submitted="{{ 1 if submitted else '' }}" onsubmit="return false">
+<fieldset style="border:0;padding:0;margin:0" {% if submitted %}disabled{% endif %}>
+  {% set ns = namespace(sec='') %}
+  {% for it in form %}
+    {% if it.section != ns.sec %}{% set ns.sec = it.section %}
+      <h2>{{ items.COUNSELOR_SECTIONS[it.section] }}</h2>
+      {% if it.section in ('A', 'D') %}<p class="muted small" style="margin:0">0 全くない ／ 1 ほとんどない ／ 2 少し ／ 3 ある程度 ／ 4 かなり ／ 5 非常に</p>{% endif %}
+      {% if it.section == 'A' %}<p class="small" style="margin:4px 0 0">5項目それぞれについて、クライエントがどう感じていたかを個別に推測してください（項目ごとに違ってかまいません）。</p>{% endif %}
+    {% endif %}
+  <div class="q" data-key="{{ it.key }}" data-type="{{ it.type }}">
+    <div class="label"><span class="no">{{ it.key|upper }}</span>{{ it.label }}</div>
+    {% if it.type == 'scale' %}{{ scale6(it.key, data.get(it.key)) }}
+    {% else %}<textarea name="{{ it.key }}" maxlength="4000" placeholder="{{ '' if it.get('optional') else '・' }}">{{ data.get(it.key, '') }}</textarea>{% endif %}
+  </div>
+  {% endfor %}
+</fieldset>
+{{ formbar(submitted, '/k') }}
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/form.js?v={{ asset_v }}"></script>{% endblock %}

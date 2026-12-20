@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}時点評価{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% block content %}
+<h1>① 録画を見ながらの時点評価　<span class="muted" style="font-size:16px">セッション {{ s.session_no }}</span></h1>
+{% if (s.media or {}).get('video', {}).get('name') == 'video_live.mp4' %}<p class="small muted" style="margin-top:-6px">録画は、左がカウンセラー、右があなたです。文字起こしは自動で作成したため、聞き取りの誤りが含まれることがあります。</p>{% endif %}
+<div id="tp"><p class="muted">読み込み中…</p></div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/tp_core.js?v={{ asset_v }}"></script>
+<script>
+(async function () {
+  const SID = {{ s.id|tojson }};
+  const r = await fetch('/api/tp/' + SID + '/state');
+  if (!r.ok) { location.href = '/c'; return; }
+  const st = await r.json();
+  const v = document.createElement('video');
+  v.id = 'v'; v.controls = true; v.preload = 'metadata'; v.playsInline = true; v.src = st.video;
+  v.addEventListener('error', () => { const m = document.getElementById('vidmsg'); if (m) m.hidden = false; });
+  mountTP({
+    root: document.getElementById('tp'), video: v, utts: st.utterances, duration: st.duration, points: st.points,
+    items: {{ tp_items|tojson }}, nSelf: {{ N_SELF }}, minHalf: {{ min_half(s) }}, minGap: {{ MIN_GAP_SEC }},
+    dueText: {{ (s.due_at|dt)|tojson }}, minSec: st.min_sec, activeSec: st.active_sec, sameWarn: st.same_warn,
+    vidmsgHTML: '<div class="vidmsg" id="vidmsg" hidden>録画を再生できませんでした。Chrome・Safari・Edge の最新版でお試しください。解決しない場合は担当者にご連絡ください。（文字起こしは引き続き利用できます）</div>',
+    laterHTML: '<a class="btn ghost" href="/c">あとで続ける</a>',
+    api: {
+      add: async idx => (await api('/api/tp/' + SID + '/self', {action: 'add', utt_idx: idx})).point,
+      remove: id => api('/api/tp/' + SID + '/self', {action: 'remove', point_id: id}),
+      rate: (id, patch) => api('/api/tp/point/' + id, patch),
+      submit: () => api('/api/tp/' + SID + '/submit'),
+      tick: b => api('/api/tp/' + SID + '/tick', b),
+    },
+    toast, ask: msg => Promise.resolve(confirm(msg)),
+    onDone: () => { location.href = '/c?msg=' + encodeURIComponent('時点評価を提出しました。ありがとうございました。'); },
+  });
+})();
+</script>
+{% endblock %}

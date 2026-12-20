@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}操作ログ{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% block content %}
+<h1>操作ログ・通知</h1>
+<div class="grid2">
+<div>
+<h2>操作ログ（最新500件）</h2>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>日時</th><th>操作者</th><th>操作</th><th>対象</th><th>内容</th></tr></thead>
+  <tbody>{% for l in logs %}<tr><td class="small" style="white-space:nowrap">{{ l.ts|dt }}</td><td>{{ l.actor }}<br><span class="small muted">{{ l.role }}</span></td><td>{{ l.action }}</td><td>{{ l.target }}</td><td><pre class="log">{{ l.detail or '' }}</pre></td></tr>{% endfor %}</tbody>
+</table></div>
+</div>
+<div>
+<h2>通知キュー</h2>
+<p class="small muted" style="margin-top:0">メール送信は未接続です。ここに記録された内容は、必要に応じて参加者に連絡してください。</p>
+<div class="tablewrap"><table class="list">
+  <thead><tr><th>日時</th><th>宛先</th><th>件名・本文</th><th>作成者</th></tr></thead>
+  <tbody>{% for o in outbox %}<tr><td class="small" style="white-space:nowrap">{{ o.ts|dt }}</td><td>{{ o.to_user }}</td><td><b>{{ o.subject }}</b><br><span class="small">{{ o.body }}</span></td><td class="small">{{ o.created_by }}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">まだありません</td></tr>{% endfor %}</tbody>
+</table></div>
+</div>
+</div>
+{% endblock %}

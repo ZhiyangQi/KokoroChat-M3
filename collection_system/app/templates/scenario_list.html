@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% import "_scenario.html" as S %}
+{% block title %}シナリオを選ぶ{% endblock %}
+{% block content %}
+<h1>シナリオを選ぶ</h1>
+<div class="note" style="margin-bottom:14px">
+  セッションで演じる人物（シナリオ）を<b>1つ</b>選んでください。気になるシナリオを開くと全文を読めます。<br>
+  ・同じシナリオを選べるのは1人だけです。ほかの方が選んだシナリオは灰色になり、選べません。<br>
+  ・話題ごとに選べる人数に上限があります。上限に達した話題のシナリオも灰色になります。<br>
+  ・決めたあとは変更できません。全文をよく読んでから決めてください。
+</div>
+{{ S.rules(rules) }}
+
+{% if not is_open %}
+<div class="flash err">現在、シナリオは選べません。選べるようになったら運営からご連絡します。</div>
+{% endif %}
+
+<div class="card sc-filter">
+  {% if my_gender %}<label>演じる性別
+    <select id="f-gender" disabled title="参加者アンケートで回答した性別で演じられるシナリオだけを表示しています"><option value="">{{ my_gender }}</option></select></label>
+  {% else %}<label>演じる性別
+    <select id="f-gender"><option value="">指定しない</option><option value="女性">女性</option><option value="男性">男性</option></select></label>{% endif %}
+  <label>人物の年代
+    <select id="f-band"><option value="">すべて</option>{% for b in decades %}<option>{{ b }}</option>{% endfor %}</select></label>
+  <label>話題
+    <select id="f-topic"><option value="">すべて</option>{% for t in topics %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></label>
+  <label class="chk"><input type="checkbox" id="f-avail"> 選べるものだけ表示</label>
+  <div class="sc-topics">
+    {% for t in topics %}{% set full = counts[t] >= caps[t] %}
+    <button type="button" class="chip{{ ' ng' if full }}" data-topic="{{ t }}" title="この話題を選んだ人数 / 上限">
+      {{ t }} <b>{{ counts[t] }}/{{ caps[t] }}</b>{% if full %} 定員{% endif %}</button>
+    {% endfor %}
+  </div>
+</div>
+
+<p class="small muted" id="sc-count"></p>
+<div class="sc-list" id="sc-list"></div>
+<p class="muted" id="sc-empty" hidden>条件に合うシナリオがありません。条件を変えてみてください。</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ROWS = {{ rows|tojson }}, OPEN = {{ is_open|tojson }};
+const WHY = {taken: 'ほかの方が選びました', full: 'この話題は定員に達しました'};
+const $ = id => document.getElementById(id);
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const plays = (r, g) => !g || r.gender_label === '男女どちらでも可' || r.gender_label.includes(g);
+function draw() {
+  const g = $('f-gender').value, b = $('f-band').value, t = $('f-topic').value, onlyAvail = $('f-avail').checked;
+  const list = ROWS.filter(r => plays(r, g) && (!b || r.decade === b) && (!t || r.topic === t) && (!onlyAvail || !r.why));
+  const nAvail = list.filter(r => !r.why).length;
+  $('sc-count').textContent = `${list.length}件を表示（そのうち選べるもの ${nAvail}件）`;
+  $('sc-empty').hidden = list.length > 0;
+  $('sc-list').innerHTML = list.map(r => {
+    const off = !!r.why || !OPEN;
+    const inner = `<span class="sc-no">No.${r.no}</span>
+      <span class="sc-main"><span class="sc-meta"><span class="badge info">${esc(r.label)}</span>
+        <span>${esc(r.age)}</span><span class="dot">・</span><span>${esc(r.gender_label)}</span><span class="dot">・</span><span>${esc(r.occupation)}</span></span>
+        <span class="sc-intro">${esc(r.intro)}</span></span>
+      <span class="sc-state">${r.why ? `<span class="badge">${WHY[r.why]}</span>` : (OPEN ? '<span class="btn sm ghost">読む</span>' : '')}</span>`;
+    return off ? `<div class="sc-row off">${inner}</div>` : `<a class="sc-row" href="/c/scenario/${r.no}">${inner}</a>`;
+  }).join('');
+  document.querySelectorAll('.sc-topics .chip').forEach(c => c.classList.toggle('on', c.dataset.topic === t));
+  try { sessionStorage.setItem('sc-filter', JSON.stringify({g, b, t, onlyAvail})); } catch (e) {}
+}
+['f-gender', 'f-band', 'f-topic', 'f-avail'].forEach(id => $(id).addEventListener('change', draw));
+document.querySelectorAll('.sc-topics .chip').forEach(c => c.onclick = () => {
+  $('f-topic').value = $('f-topic').value === c.dataset.topic ? '' : c.dataset.topic; draw();
+});
+try {
+  const f = JSON.parse(sessionStorage.getItem('sc-filter') || 'null');
+  if (f) { if (!$('f-gender').disabled) $('f-gender').value = f.g; $('f-band').value = f.b; $('f-topic').value = f.t; $('f-avail').checked = f.onlyAvail; }
+} catch (e) {}
+draw();
+</script>
+{% endblock %}

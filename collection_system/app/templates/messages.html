@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}メッセージ{% endblock %}
+{% block content %}
+<p><a href="{{ home }}">← {{ 'マイページ' if user.role in ('client', 'counselor') else '戻る' }}</a></p>
+<h1>メッセージ　<span class="muted" style="font-size:15px">
+  {% if user.role == 'client' %}担当カウンセラー {{ case.counselor_id }}{% elif user.role == 'counselor' %}クライエント役 {{ case.client_id }}{% else %}{{ case.client_id }} ⇄ {{ case.counselor_id }}{% endif %}</span></h1>
+<p class="small" style="margin-top:-6px">{% if weekly %}日程：<b>{{ weekly }}</b>{% else %}日程はまだ決まっていません{% if user.role == 'counselor' %}（<a href="/k/case/{{ case.id }}/schedule">日程を決める</a>）{% endif %}{% endif %}</p>
+<div class="note small" style="margin-bottom:12px">日程の相談など、セッションの準備のための連絡にお使いください。<b>本名・電話番号・メールアドレスなどの個人情報は書かないでください。</b>このメッセージは運営事務局も確認できます。</div>
+
+<div class="card msg-card">
+  <div class="msgs" id="msgs"></div>
+  {% if can_send %}
+  <div class="compose">
+    <textarea id="text" rows="3" maxlength="{{ max_chars }}" placeholder="メッセージを入力（Ctrl + Enter でも送信できます）"></textarea>
+    <button class="btn" type="button" id="send">送信</button>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CID = {{ case.id|tojson }}, ROLE = {{ user.role|tojson }};
+let MSGS = {{ msgs|tojson }};
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const WHO = {client: 'クライエント役', counselor: 'カウンセラー'};
+function draw(scroll) {
+  const box = document.getElementById('msgs');
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.innerHTML = MSGS.length ? MSGS.map(m => m.role === 'system'
+      ? `<div class="msg sys"><span>${esc(m.text)}</span><span class="at">${esc(m.at)}</span></div>`
+      : `<div class="msg ${m.mine ? 'me' : ''}"><div class="who">${m.mine ? 'あなた' : esc(WHO[m.role] || '') + ' ' + esc(m.from)}<span class="at">${esc(m.at)}</span></div>
+         <div class="bubble">${esc(m.text).replace(/\n/g, '<br>')}</div></div>`).join('')
+    : '<p class="muted small" style="text-align:center">まだメッセージはありません。</p>';
+  if (scroll || atBottom) box.scrollTop = box.scrollHeight;
+}
+async function refresh(scroll) {
+  try {
+    const r = await fetch('/api/m/' + CID); const j = await r.json();
+    if (j.ok && (j.msgs.length !== MSGS.length || scroll)) { MSGS = j.msgs; draw(scroll); }
+  } catch (e) {}
+}
+const send = document.getElementById('send');
+if (send) {
+  const ta = document.getElementById('text');
+  send.onclick = async () => {
+    const text = ta.value.trim(); if (!text) return;
+    send.disabled = true;
+    try { await api('/api/m/' + CID, {text}); ta.value = ''; await refresh(true); }
+    catch (e) { toast(e.message, true); }
+    finally { send.disabled = false; ta.focus(); }
+  };
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send.click(); } });
+}
+draw(true);
+setInterval(() => { if (!document.hidden) refresh(false); }, 15000);
+</script>
+{% endblock %}

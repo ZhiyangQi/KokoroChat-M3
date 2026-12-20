@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}機材チェック{% endblock %}
+{% block content %}
+<p><a href="{{ home }}">← マイページ</a></p>
+<h1>機材チェック</h1>
+<p class="small" style="margin-top:-6px">セッションで使う<b>パソコン・場所・イヤホン</b>で、カメラ・マイク・スピーカーと通信を確認します（約3分）。何も録画されません（カメラの映像や声が送られることもありません）。
+  {% if last %}<br>前回の確認：{{ last.at|dt(True) }}　{% if last.ok %}<span class="badge ok">問題なし</span>{% else %}<span class="badge err">要確認</span>{% endif %}{% if net_text(last.net) %}　<span class="muted">通信：{{ net_text(last.net) }}</span>{% endif %}{% endif %}</p>
+
+<div class="ck">
+  <section class="card ck-step" id="st-browser">
+    <h2><span class="ck-no">1</span>ブラウザ <span class="ck-res" data-res="browser"></span></h2>
+    <p class="small muted" data-msg>確認しています…</p>
+  </section>
+
+  <section class="card ck-step" id="st-media">
+    <h2><span class="ck-no">2</span>カメラとマイク <span class="ck-res" data-res="camera"></span><span class="ck-res" data-res="mic"></span></h2>
+    <div class="ck-media">
+      <div>
+        <div class="tile"><video id="ck-video" autoplay muted playsinline></video><div class="label">カメラの映像</div></div>
+        <div class="meter" title="マイクの音量"><div id="ck-level"></div></div>
+        <p class="small" id="ck-micmsg">「カメラとマイクを確認する」を押すと、使用の許可を求められます。「許可」を選んでください。</p>
+      </div>
+      <div>
+        <p><label class="small muted" for="ck-cam">カメラ</label><br><select id="ck-cam" style="width:100%" disabled></select></p>
+        <p><label class="small muted" for="ck-mic">マイク</label><br><select id="ck-mic" style="width:100%" disabled></select></p>
+        <button class="btn" type="button" id="ck-media-go">カメラとマイクを確認する</button>
+        <div class="flash err small" id="ck-perm" hidden style="margin-top:10px">カメラまたはマイクを使えませんでした。アドレスバーの左側の設定から、カメラとマイクを「許可」にしてから、このページを再読み込みしてください。ほかのアプリ（Zoom など）がカメラを使っている場合は、そのアプリを閉じてください。</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card ck-step" id="st-speaker">
+    <h2><span class="ck-no">3</span>スピーカー（イヤホン） <span class="ck-res" data-res="speaker"></span></h2>
+    <p class="small">イヤホン（またはヘッドホン）をつけて「テスト音を鳴らす」を押し、聞こえたかどうかを選んでください。</p>
+    <p id="ck-out-wrap" hidden><label class="small muted" for="ck-out">音の出力先</label><br><select id="ck-out" style="width:100%;max-width:420px"></select></p>
+    <div class="row">
+      <button class="btn ghost" type="button" id="ck-beep">テスト音を鳴らす</button>
+      <button class="btn" type="button" id="ck-heard" disabled>聞こえた</button>
+      <button class="btn ghost" type="button" id="ck-notheard" disabled>聞こえない</button>
+    </div>
+    <p class="small muted" data-msg></p>
+  </section>
+
+  <section class="card ck-step" id="st-network">
+    <h2><span class="ck-no">4</span>通信 <span class="ck-res" data-res="network"></span></h2>
+    <p class="small">通話サーバーにつながるかと、通信の速さを確認します（約20秒）。実際の通話と同じ形式のテスト映像（カメラの映像ではありません）を送って受け取り、上り・下りの速さ、遅延、パケットロス（データの欠け）を測ります。セッションで使うのと同じネットワーク（Wi‑Fi など）で行ってください。</p>
+    <button class="btn ghost" type="button" id="ck-net" {{ 'disabled' if not live_on }}>通信を確認する</button>
+    <p class="small muted" data-msg>{% if not live_on %}このサーバーでは通話機能が設定されていないため、確認できません。{% endif %}</p>
+  </section>
+
+  <section class="card" id="ck-summary" hidden>
+    <h2>結果</h2>
+    <div id="ck-list"></div>
+    <p class="small muted" id="ck-saved"></p>
+    <a class="btn" href="{{ home }}">マイページへ戻る</a>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/vendor/livekit-client-2.22.3.umd.js"></script>
+<script>window.CK = {live: {{ 'true' if live_on else 'false' }}};</script>
+<script src="/static/check.js?v={{ asset_v }}"></script>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}使い方{% endblock %}
+{% block content %}
+<h1>使い方</h1>
+{% if user and user.role in ('vendor', 'researcher') %}
+<a class="card g-pick" href="/guide/staff" style="display:block;margin-bottom:16px;border-color:var(--blue)"><h2>運営の方へ（運営マニュアル）</h2>
+  <p class="muted">アカウントの配布、シナリオ・マッチング・進捗の確認、日時・状態の変更、欠席・辞退への対応、お問い合わせ、テストのときのお願い</p></a>
+<p class="small muted" style="margin:0 0 8px">参加者向けの使い方（ログインしなくても読めます。参加者へのご案内にお使いください）</p>
+{% endif %}
+<div class="grid2">
+  <a class="card g-pick" href="/guide/client"><h2>クライエント役の方へ</h2>
+    <p class="muted">シナリオの選び方、参加できる時間の登録、オンラインでのセッション、セッション後の評価（②・①）</p></a>
+  <a class="card g-pick" href="/guide/counselor"><h2>カウンセラーの方へ</h2>
+    <p class="muted">クライエント役の選び方と日程の決め方、メッセージ、オンラインでのセッション、セッション後の記入（③）</p></a>
+</div>
+<p class="small muted">{% if support_on() %}お問い合わせ：ログイン後は画面上の「お問い合わせ」から、ログインできないときはログイン画面の「ログインできないとき」から運営事務局にご連絡ください。{% else %}わからないことや困ったことは、チャットツールで運営にご連絡ください。{% endif %}</p>
+{% endblock %}

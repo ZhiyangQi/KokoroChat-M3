@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}マイページ{% endblock %}
+{% block content %}
+<h1>マイページ</h1>
+<p class="small" style="margin-top:-6px">はじめての方は、上の「<a href="/guide/counselor">使い方</a>」をご覧ください。わからないことは、{% if support_on() %}「<a href="/support">お問い合わせ</a>」から運営にご連絡ください{% else %}チャットツールで運営にご連絡ください{% endif %}。</p>
+{% if support_badge %}<div class="flash ok">運営事務局から返信があります。<a href="/support">お問い合わせを開く</a></div>{% endif %}
+{% if kpred_rows %}{% set kp_open = kpred_rows|selectattr('state', 'in', ['todo', 'draft'])|list %}{% set kp_done = kpred_rows|selectattr('state', 'equalto', 'done')|list %}
+{# ④ counsellor's prediction (2026-12-09; wording 「お願い」, not 「追加」, since 2026-12-10): shown in red until every session 1 of this counsellor is submitted #}
+<div class="card kpcard {{ 'todo' if kp_open else ('done' if kp_done|length == kpred_rows|length else '') }}">
+  <h2>{% if kp_done|length == kpred_rows|length %}④ クライエントの状態の推測（ご協力ありがとうございました）{% else %}お願い：④ クライエントの状態の推測{% endif %}</h2>
+  <p>ご担当のクライエント役との<b>セッション1</b>の録画を見ながら、確認ポイント（10か所）で、あなたの発言を聞き終えた時点（クライエントが話し始める前）の<b>クライエント（役）の状態</b>を推測していただく評価です。<b>所要時間の目安は、1人あたり約10〜15分</b>です（録画をすべて見る必要はありません。10分たつと提出できます）。クライエント役の評価は表示されません。</p>
+  {% for x in kpred_rows %}<div class="task">
+    <span class="name">クライエント役 {{ x.s.client_id }}　<span class="muted small">セッション1（{{ x.s.scheduled_at|dt if x.s.scheduled_at else '—' }}）</span></span>
+    <span class="state">{% if x.state == 'done' %}<span class="badge ok">提出済み</span>{% elif x.state == 'closed' %}<span class="badge">録画の準備ができたら行えます</span>{% elif x.state == 'draft' %}<span class="badge err">途中（{{ x.n }}/10）</span>{% else %}<span class="badge err">未提出</span>{% endif %}</span>
+    {% if x.state in ('todo', 'draft') %}<a class="btn" href="/k/s/{{ x.s.id }}/kpred">{{ '続ける' if x.state == 'draft' else '評価する' }}</a>{% endif %}
+  </div>{% endfor %}
+</div>
+{% endif %}
+{% set dc = user.device_check %}
+<div class="card sess">
+  <div class="head"><div class="no">機材チェック</div><div class="muted small">カメラ・マイク・音・通信</div></div>
+  <div><div class="task">
+    <span class="name">セッションで使うパソコンの確認</span>
+    <span class="state">{% if dc and dc.ok %}<span class="badge ok">確認済み</span> <span class="small muted">{{ dc.at|dt }}</span>
+      {% elif dc %}<span class="badge err">要確認</span> <span class="small muted">うまくいかなかった項目があります</span>
+      {% else %}<span class="badge todo">未確認</span> <span class="small muted">最初のセッションまでに一度確認してください（約3分）</span>{% endif %}</span>
+    <a class="btn {{ 'ghost' if dc and dc.ok }}" href="/check">{{ 'もう一度確認する' if dc else '確認する' }}</a>
+  </div><div class="task">
+    <span class="name">運営・事務局との通話テスト</span>
+    <span class="state"><span class="small muted">運営・事務局の方と実際に通話して、映像と音声を確認できます（録画はされません）</span></span>
+    <a class="btn ghost" href="/test-call">通話テスト</a>
+  </div></div>
+</div>
+<div class="note" style="margin-bottom:18px">各セッションの直後に「③ セッション後の記入」をお願いします（約8〜10分）。クライエント役の評価は表示されません。次回のセッション前に、ご自身の過去の記録を見返すことができます。</div>
+<div class="card">
+  <div class="task">
+    <span class="name">担当するクライエント役</span>
+    <span class="state"><b>{{ info|length }} / {{ cap }} 人</b>{% if info|length < cap %} <span class="small muted">参加できる時間を登録したクライエント役から選べます</span>{% endif %}</span>
+    {% if info|length < cap %}<a class="btn" href="/k/clients">クライエント役を選ぶ</a>{% endif %}
+  </div>
+</div>
+{% for cid, vs in cases.items() %}
+<div class="card">
+  <h2>ケース {{ cid }} <span class="muted small">クライエント役 {{ vs[0].s.client_id }}{% set sc = scenario(vs[0].s.scenario_no) %}{% if sc %}　相談の話題：{{ sc.topic_label or sc.topic }}（人物 {{ sc.age }}）{% endif %}</span></h2>
+  {% set ci = info.get(cid, {}) %}
+  <div class="task">
+    <span class="name">日程</span>
+    <span class="state">{% if ci.weekly %}<b>{{ ci.weekly }}</b>{% else %}<span class="badge todo">日程未定</span>{% endif %}
+      {% if ci.unread %}<span class="badge err" style="margin-left:6px">新しいメッセージ {{ ci.unread }}件</span>{% endif %}</span>
+    {% if not ci.dated %}<a class="btn sm" href="/k/case/{{ cid }}/schedule">日程を決める</a>
+    {% elif ci.editable %}<a class="btn ghost sm" href="/k/case/{{ cid }}/schedule">日程を変更</a>{% endif %}
+    {% if messages_on() %}<a class="btn {{ 'ghost' if not ci.unread }} sm" href="/m/{{ cid }}">メッセージ</a>{% endif %}
+  </div>
+  {% for v in vs %}{% set s = v.s %}
+  <div class="task">
+    <span class="name">セッション {{ s.session_no }}　<span class="muted small">{{ s.scheduled_at|dt if s.scheduled_at else '日時未定' }}</span>
+      {% if live_enabled() and s.scheduled_at and s.status == 'scheduled' %}<br><span class="urlbox">{% if not v.call_open %}{{ v.call_block }}　{% endif %}通話の URL <code>{{ base }}/room/{{ s.id }}</code><button type="button" class="linkbtn" data-copy-text="{{ base }}/room/{{ s.id }}">コピー</button></span>{% endif %}</span>
+    <span class="state">
+      {% if s.status in ('absent', 'cancelled') %}<span class="badge err">{{ STATUS_LABEL[s.status] }}</span>
+      {% elif v.form_counselor == 'done' %}<span class="badge ok">記入済み</span>
+      {% elif not v.form_open %}<span class="badge">セッション（{{ AUTO_DONE_MIN }}分以上）のあとに記入できます</span>
+      {% elif v.form_counselor == 'draft' %}<span class="badge todo">記入途中</span>
+      {% else %}<span class="badge todo">未記入</span>{% endif %}
+    </span>
+    {% if v.recap and s.status not in ('absent', 'cancelled') %}<a class="btn ghost sm" href="/recap/{{ s.id }}" title="前回までにご自身が ③ に書いた記録（入室するときにも表示されます）">前回までの記録</a>{% endif %}
+    {% if v.call_open %}<a class="btn" href="/room/{{ s.id }}">通話に参加</a>{% endif %}
+    {% if v.form_open and v.form_counselor != 'done' %}<a class="btn {{ 'ghost' if v.call_open }}" href="/k/s/{{ s.id }}/form">記入する</a>
+    {% elif v.form_counselor == 'done' %}<a class="btn ghost sm" href="/k/s/{{ s.id }}/form">記録を見る</a>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card muted">担当のケースはまだありません。「クライエント役を選ぶ」から担当を決めてください。</div>
+{% endfor %}
+{% if consent_on() and user.consent_at %}<p class="small muted" style="margin-top:24px"><a href="/consent/copy">同意書の控え</a>（研究参加の同意の内容を確認・保存できます）</p>{% endif %}
+{% if profile_required(user) %}<p class="small muted" style="margin-top:{{ 6 if consent_on() and user.consent_at else 24 }}px"><a href="/profile">参加者アンケートの回答</a>（性別・年代など。確認・変更できます）</p>{% endif %}
+{% endblock %}

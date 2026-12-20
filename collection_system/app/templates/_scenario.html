@@ -1,0 +1,48 @@
+{# Scenario sheet, same items as the paper version  #}
+{% macro head(sc) %}
+<div class="sc-meta">
+  <span class="sc-no">No.{{ sc.no }}</span>
+  <span class="badge info">{{ sc.topic_label or sc.topic }}</span>
+  <span>{{ sc.age }}</span><span class="dot">・</span><span>{{ sc.gender_label }}</span><span class="dot">・</span><span>{{ sc.occupation }}</span>
+</div>
+{% endmacro %}
+
+{% macro sheet(sc) %}{% set s = sc.sheet %}
+<div class="sheet">
+  {% if sc.gender_flexible and s.gender_note %}<p class="sc-gnote">※ {{ s.gender_note }}</p>{% endif %}
+  <h3>基本プロフィール</h3><p>{{ s.profile }}</p>
+  <h3>相談に来た理由</h3><p>{{ s.reason }}</p>
+  <h3>これまでの経緯</h3><ul>{% for x in s.history %}<li>{{ x }}</li>{% endfor %}</ul>
+  <h3>今の気持ち</h3><ul>{% for x in s.feelings %}<li>{{ x }}</li>{% endfor %}</ul>
+  <div class="sc-sess">
+    <div>
+      <h3>セッション2 <small>約1週間後</small></h3>
+      <p><span class="lab">この1週間の出来事</span>{{ s.session2.event }}</p>
+      <p><span class="lab">気持ち</span>前回の相談を受けて、近いほうを選んでください</p>
+      <ul class="opts">{% for x in s.session2.feeling_options %}<li>{{ x }}</li>{% endfor %}</ul>
+      <p class="disc"><span class="lab">話せそうなら話してよいこと</span>{{ s.session2.disclose }}</p>
+    </div>
+    <div>
+      <h3>セッション3 <small>さらに約1週間後</small></h3>
+      <p><span class="lab">この1週間の出来事</span>{{ s.session3.event }}</p>
+      <p><span class="lab">迷っていること</span></p>
+      <ul>{% for x in s.session3.dilemma %}<li>{{ x }}</li>{% endfor %}</ul>
+      <p class="disc"><span class="lab">話せそうなら話してよいこと</span>{{ s.session3.disclose }}</p>
+    </div>
+  </div>
+  <div class="sc-prep">
+    <b>事前準備：この相談で聞かれるかもしれないこと</b>（答えをあらかじめ考えておくと、役に立つかもしれません）
+    <ul>{% for x in s.prep %}<li>{{ x }}</li>{% endfor %}</ul>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro rules(rules, open=False) %}
+<details class="sc-rules"{% if open %} open{% endif %}>
+  <summary>ロールプレイの共通ルールと事前準備</summary>
+  {% for h, blocks in rules %}
+  <h3>{{ h }}</h3>
+  {% for kind, x in blocks %}{% if kind == 'ul' %}<ul>{% for i in x %}<li>{{ i }}</li>{% endfor %}</ul>{% else %}<p>{{ x }}</p>{% endif %}{% endfor %}
+  {% endfor %}
+</details>
+{% endmacro %}

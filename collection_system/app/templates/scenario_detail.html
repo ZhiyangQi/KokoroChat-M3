@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "_scenario.html" as S %}
+{% block title %}シナリオ No.{{ sc.no }}{% endblock %}
+{% block content %}
+<p><a href="/c/scenario">← シナリオの一覧に戻る</a></p>
+<h1>シナリオ No.{{ sc.no }}</h1>
+<div class="card">
+  {{ S.head(sc) }}
+  <p class="sc-intro" style="margin:8px 0 0">{{ sc.intro }}</p>
+</div>
+<div class="card">{{ S.sheet(sc) }}</div>
+
+<div class="card sc-decide">
+  {% if not is_open %}
+  <p class="flash err" style="margin:0">現在、シナリオは選べません。</p>
+  {% elif why == 'taken' %}
+  <p class="flash err" style="margin:0">このシナリオは、ほかの方がすでに選びました。<a href="/c/scenario">一覧</a>から別のシナリオを選んでください。</p>
+  {% elif why == 'full' %}
+  <p class="flash err" style="margin:0">「{{ sc.topic }}」は定員（{{ cap }}人）に達しました。<a href="/c/scenario">一覧</a>から別の話題のシナリオを選んでください。</p>
+  {% else %}
+  <p style="margin-top:0">この人物を3回のセッションで演じられそうなら、このシナリオに決めてください。<b>決めたあとは変更できません。</b></p>
+  <label class="chk"><input type="checkbox" id="ok"> 全文を読み、この人物を演じられそうだと思います</label>
+  <p style="margin:12px 0 0"><button class="btn big" type="button" id="decide" disabled>このシナリオに決める</button>
+    <a class="btn ghost" href="/c/scenario" style="margin-left:6px">ほかのシナリオも見る</a></p>
+  {% endif %}
+</div>
+{% if is_open and not why %}{% include "_waitconfirm.html" %}{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if is_open and not why %}
+<script>
+const ok = document.getElementById('ok'), btn = document.getElementById('decide');
+ok.onchange = () => { btn.disabled = !ok.checked; };
+btn.onclick = async () => {
+  if (!(await waitConfirm({title: 'シナリオ No.{{ sc.no }} に決めますか？', ok: 'このシナリオに決める',
+      body: '決めたあとは、ほかのシナリオに変更できません。\n3回のセッションでこの人物を演じられそうか、もう一度ご確認ください。'}))) return;
+  btn.disabled = true;
+  try {
+    await api('/api/scenario/{{ sc.no }}/claim');
+    location.href = '/c/scenario?msg=' + encodeURIComponent('シナリオ No.{{ sc.no }} に決まりました');
+  } catch (e) {
+    toast(e.message, true);
+    setTimeout(() => location.href = '/c/scenario?err=' + encodeURIComponent(e.message), 1600);
+  }
+};
+</script>
+{% endif %}
+{% endblock %}

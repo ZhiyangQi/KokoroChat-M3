@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}参加者アンケート{% endblock %}
+{% block content %}
+<h1>参加者アンケート</h1>
+<div class="note" style="margin-bottom:16px">
+  {% if first %}はじめに、あなたについて簡単にお聞きします（1分ほど）。回答すると、マイページが使えるようになります。<br>{% endif %}
+  回答は、研究データの集計（参加者の構成の記述など）に使います。内容は研究者だけが確認し、氏名と結びつけて公開することはありません。{% if user.role == 'client' %}<br>
+  クライエント役の方は、ここで選んだ性別で演じられるシナリオが表示されます。{% endif %}
+</div>
+
+<form method="post" action="/profile" class="card pf-form">
+  <fieldset>
+    <legend>性別</legend>
+    <div class="pf-opts">{% for g in genders %}
+      <label class="pf-opt"><input type="radio" name="gender" value="{{ g }}" required {{ 'checked' if p.gender == g }}> {{ g }}</label>{% endfor %}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>年代</legend>
+    <div class="pf-opts">{% for b in bands %}
+      <label class="pf-opt"><input type="radio" name="age_band" value="{{ b }}" required {{ 'checked' if p.age_band == b }}> {{ b }}</label>{% endfor %}
+    </div>
+  </fieldset>
+
+  {% if user.role == 'counselor' %}
+  <fieldset>
+    <legend>お持ちの資格 <span class="small muted">（当てはまるものすべて）</span></legend>
+    <div class="pf-opts col">{% for q in quals %}
+      <label class="pf-opt"><input type="checkbox" name="quals" value="{{ q }}" {{ 'checked' if q in (p.quals or []) }}> {{ q }}</label>{% endfor %}
+      <label class="pf-opt pf-other"><span>その他</span>
+        <input type="text" name="qual_other" value="{{ p.qual_other or '' }}" maxlength="60" placeholder="資格名（ある場合）"></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>心理相談の実務経験</legend>
+    <label class="pf-years">約 <input type="text" name="exp_years" inputmode="numeric" maxlength="2" pattern="[0-9０-９]{1,2}" title="0〜60 の数字" required
+      value="{{ p.exp_years if p.exp_years is not none else '' }}"> 年</label>
+  </fieldset>
+  {% endif %}
+
+  <div class="pf-submit">
+    {% if not first %}<a class="btn ghost" href="{{ '/c' if user.role == 'client' else '/k' }}">マイページへ戻る</a>{% endif %}
+    <button class="btn">{{ '回答する' if first else '変更を保存する' }}</button>
+  </div>
+</form>
+{% endblock %}
