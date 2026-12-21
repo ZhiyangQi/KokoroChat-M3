@@ -46,6 +46,7 @@ KokoroChat-M³ は、オンラインのビデオ通話で行った日本語の�
 | `data/scenarios.jsonl` | シナリオ | クライエントに渡したロールプレイのシナリオシート |
 | `data/scenario_common_rules.txt` | – | 全シナリオ共通のルールと事前準備 |
 | `data/participants.jsonl` | 参加者 | 性別・年齢層、カウンセラーの経験年数と資格 |
+| `data/folds.json` | – | 論文で用いたカウンセラー単位の交差検証の分割（3 分割）。「評価」を参照 |
 
 映像・音声は別のリポジトリ [KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video) にあり、申請制です。
 
@@ -221,6 +222,29 @@ english = load_dataset("ZhiyangQi/KokoroChat-M3", "translations_en", split="trai
 | `shown_before` | 要約を表示したセッション |
 | `model` | 要約を書いたモデル |
 | `text` | 要約 |
+
+## 📏 評価
+
+論文のベンチマークタスクは、`moment_ratings.jsonl` の各時点におけるクライエントの 6 項目の評価（`a1`–`a3`、`b1`–`b3`、−3〜+3）を予測することです。
+
+**データの分割**：`data/folds.json` に、論文で用いたカウンセラー単位の 3 分割交差検証を示します（各分割にカウンセラー 5–6 名、クライエント 15 名、45 セッション）。同じカウンセラーのセッションはすべて同じ分割に入り、各クライエントの担当カウンセラーは 1 名なので、テストセッションのクライエントとカウンセラーは学習データに現れません。分割 *k* をテストするときは残りの 2 分割で学習し、早期終了やモデル選択には分割 (*k* + 1) mod 3 の `dev_counselor` のセッションを学習から除いて用います。
+
+**評価指標**：
+- **セッション内 Spearman 相関 ρ<sub>w</sub>**（主指標）：各セッションの各項目について、20 時点での予測と実際の評価の Spearman 相関を求め、6 項目で平均したうえでセッション間で平均します。クライエントがどの時点でより良く、どの時点でより悪く感じたかをモデルが区別できるかを測ります。あるセッション内で予測が一定の場合は ρ = 0 とし、実際の評価が一定の「セッション–項目」の組は除きます。
+- **トレンド除去後の ρ<sub>w</sub>**：A 項目の評価はセッションが進むにつれて上がる傾向があり、この傾向に沿って予測するだけで正の ρ<sub>w</sub> が得られます。そこで各セッション内で、予測と実際の評価の両方から時間（`time_sec`）に対する線形トレンドを除いてから ρ<sub>w</sub> を計算します。
+- **MAE**：元の尺度での平均絶対誤差です。各クライエントの全体的な水準を正しく推定できているかも反映します。
+
+[`evaluation/evaluate.py`](https://github.com/ZhiyangQi/KokoroChat-M3/blob/main/evaluation/evaluate.py) は予測ファイルからこれらの指標を計算し、交差検証による 2 つのベースラインも作成します（Python の numpy と scipy が必要で、ベースラインには scikit-learn も必要です）。予測のない時点は 0 として扱います。`--compare` は論文と同じく、セッション単位の対応のある Wilcoxon 符号順位検定を行います。
+
+```bash
+python evaluate.py --data data --pred predictions.jsonl   # 1 行に 1 時点：session_id, utterance_id, a1 … b3
+python evaluate.py --data data --baseline position --out position.jsonl
+```
+
+| ベースライン（全 135 セッション） | ρ<sub>w</sub> | トレンド除去後の ρ<sub>w</sub> | MAE |
+|---|---|---|---|
+| 学習分割の平均値 | .000 | .000 | 1.149 |
+| 位置（セッション内の相対時間、リッジ回帰） | .204 | .000 | 1.141 |
 
 ## 🔒 匿名化
 

@@ -46,6 +46,7 @@ KokoroChat-M³ 是一个日语心理咨询数据集，会话通过在线视频�
 | `data/scenarios.jsonl` | 一个剧本 | 发给来访者的角色扮演剧本 |
 | `data/scenario_common_rules.txt` | – | 所有剧本共通的规则和事前准备（日语） |
 | `data/participants.jsonl` | 一位参与者 | 性别、年龄段，以及咨询师的从业年数和资格 |
+| `data/folds.json` | – | 论文所用的按咨询师划分的交叉验证（三折），见“评估” |
 
 视频和音频在另一个仓库 [KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video)，需申请。
 
@@ -221,6 +222,29 @@ english = load_dataset("ZhiyangQi/KokoroChat-M3", "translations_en", split="trai
 | `shown_before` | 在哪一次会话前展示 |
 | `model` | 撰写摘要的模型 |
 | `text` | 摘要 |
+
+## 📏 评估
+
+论文中的基准任务是：预测 `moment_ratings.jsonl` 中每个时间点上来访者的六项评分（`a1`–`a3`、`b1`–`b3`，−3 到 +3）。
+
+**数据划分**：`data/folds.json` 给出了论文所用的、按咨询师划分的三折交叉验证（每折 5–6 位咨询师、15 位来访者、45 次会谈）。同一位咨询师的所有会谈都在同一折，每位来访者只有一位咨询师，因此测试会谈的来访者和咨询师都不会出现在训练数据里。测试第 *k* 折时，用另外两折训练；如需早停或选择模型，把第 (*k* + 1) mod 3 折中 `dev_counselor` 的会谈从训练数据中留出来使用。
+
+**指标**：
+- **会谈内 Spearman 相关 ρ<sub>w</sub>**（主要指标）：对每次会谈的每个项目，计算 20 个时间点上预测评分与实际评分的 Spearman 相关，先在六个项目上取平均，再在各次会谈上取平均。它衡量的是模型能否分辨来访者在哪些时刻感觉更好、哪些时刻感觉更差。某次会谈内的预测为常数时记 ρ = 0；某个项目的实际评分在该次会谈中为常数时，跳过这一“会谈–项目”组合。
+- **去趋势后的 ρ<sub>w</sub>**：A 类评分往往随会谈进行而上升，模型只要跟着这个趋势预测，就能得到正的 ρ<sub>w</sub>。因此在每次会谈内，先从预测值和实际评分中都去掉随时间（`time_sec`）的线性趋势，再计算 ρ<sub>w</sub>。
+- **MAE**：原始量表上的平均绝对误差，它还能反映模型对每位来访者整体水平的估计是否准确。
+
+[`evaluation/evaluate.py`](https://github.com/ZhiyangQi/KokoroChat-M3/blob/main/evaluation/evaluate.py) 根据预测文件计算这些指标，也能生成两个交叉验证的基线（需要 Python 的 numpy 和 scipy，基线还需要 scikit-learn）。没有预测的时间点按 0 计算。`--compare` 和论文一样，按会谈做配对的 Wilcoxon 符号秩检验。
+
+```bash
+python evaluate.py --data data --pred predictions.jsonl   # 每行一个时间点：session_id, utterance_id, a1 … b3
+python evaluate.py --data data --baseline position --out position.jsonl
+```
+
+| 基线（全部 135 次会谈） | ρ<sub>w</sub> | 去趋势后的 ρ<sub>w</sub> | MAE |
+|---|---|---|---|
+| 训练折的平均值 | .000 | .000 | 1.149 |
+| 位置（会谈内的相对时间，岭回归） | .204 | .000 | 1.141 |
 
 ## 🔒 匿名化
 

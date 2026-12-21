@@ -95,6 +95,7 @@ KokoroChat-M³ is a dataset of Japanese psychological counseling sessions held o
 | `data/scenarios.jsonl` | a scenario | Role-play scenario sheets given to the clients |
 | `data/scenario_common_rules.txt` | – | Rules and preparation common to all scenarios (Japanese) |
 | `data/participants.jsonl` | a participant | Gender and age band; counselors' experience and qualifications |
+| `data/folds.json` | – | Cross-validation split by counselor (3 folds) used in the paper; see Evaluation |
 
 The video and audio are in a separate repository, [KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video), available on application.
 
@@ -270,6 +271,29 @@ Before the 2nd and 3rd sessions, each client read 「前回のふりかえり」
 | `shown_before` | The session before which the summary was shown |
 | `model` | Model that wrote the summary |
 | `text` | The summary |
+
+## 📏 Evaluation
+
+The benchmark task in the paper is to predict the client's six ratings (`a1`–`a3`, `b1`–`b3`, −3 to +3) at each moment in `moment_ratings.jsonl`.
+
+**Split.** `data/folds.json` gives the 3-fold cross-validation split by counselor used in the paper (5–6 counselors, 15 clients and 45 sessions per fold). All sessions of a counselor are in the same fold, and each client has one counselor, so no client or counselor of a test session appears in the training data. To test fold *k*, train on the other two folds; for early stopping or model selection, hold out the sessions of the `dev_counselor` of fold (*k* + 1) mod 3.
+
+**Metrics.**
+- **Within-session Spearman ρ<sub>w</sub>** (main metric): for each session and item, Spearman's ρ between the predicted and the actual ratings at the session's 20 moments, averaged over the six items and then over sessions. It measures whether a model can tell the moments when the client felt better from those when they felt worse. A constant prediction within a session gets ρ = 0; a session–item pair whose actual ratings are constant is skipped.
+- **Detrended ρ<sub>w</sub>**: the A ratings tend to rise during a session, so a model can get a positive ρ<sub>w</sub> just by following this trend. Within each session, the linear trend over time (`time_sec`) is removed from both the predicted and the actual ratings before ρ<sub>w</sub> is computed.
+- **MAE** on the original scale, which also reflects whether a model gets each client's overall level right.
+
+[`evaluation/evaluate.py`](https://github.com/ZhiyangQi/KokoroChat-M3/blob/main/evaluation/evaluate.py) computes these metrics from a predictions file and makes two cross-validated baselines (Python with numpy and scipy; the baselines also need scikit-learn). Moments without a prediction count as 0. `--compare` runs a paired Wilcoxon signed-rank test over sessions, as in the paper.
+
+```bash
+python evaluate.py --data data --pred predictions.jsonl   # one line per moment: session_id, utterance_id, a1 … b3
+python evaluate.py --data data --baseline position --out position.jsonl
+```
+
+| Baseline (all 135 sessions) | ρ<sub>w</sub> | Detrended ρ<sub>w</sub> | MAE |
+|---|---|---|---|
+| Mean of the training folds | .000 | .000 | 1.149 |
+| Position (relative time in the session, ridge regression) | .204 | .000 | 1.141 |
 
 ## 🔒 De-identification
 
