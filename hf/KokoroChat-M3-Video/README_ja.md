@@ -89,7 +89,7 @@ snapshot_download("ZhiyangQi/KokoroChat-M3-Video", repo_type="dataset", allow_pa
 ```bibtex
 @article{qi2027kokorochatm3,
   title   = {{KokoroChat-M$^3$}: A Multimodal, Multi-Session {J}apanese Role-Playing Counseling Dataset with Moment-Level Client Feedback},
-  author  = {Qi, Zhiyang and Chujyo, Masaki and Toriumi, Fujio and Inaba, Michimasa},
+  author  = {Qi, Zhiyang and Toriumi, Fujio and Inaba, Michimasa},
   journal = {arXiv preprint arXiv:XXXX.XXXXX},
   year    = {2027}
 }
