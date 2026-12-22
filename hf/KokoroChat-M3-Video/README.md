@@ -67,7 +67,7 @@ extra_gated_fields:
 
 This repository contains the **video and audio** of [KokoroChat-M³](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3), a multimodal, multi-session Japanese role-playing counseling dataset with moment-level client feedback.
 
-> This repository holds the recordings of all 135 sessions in the text repository (106.2 hours, about 319 GB).
+> This repository holds the recordings of all 135 sessions in the text repository (106.1 hours, about 319 GB).
 
 ## 📦 What's in this repository
 
