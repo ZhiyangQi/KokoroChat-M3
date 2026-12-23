@@ -6,7 +6,7 @@
 [![CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by/4.0/)
 [![Hugging Face Dataset](https://img.shields.io/badge/HuggingFace🤗-Dataset-ffcc66)](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3)
 [![Hugging Face Audio & Video](https://img.shields.io/badge/HuggingFace🤗-Audio%20%26%20Video-66ccff)](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video)
-[![arXiv](https://img.shields.io/badge/arXiv-Coming%20Soon-b31b1b)](#citation)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.37320-b31b1b)](https://arxiv.org/abs/2612.37320)
 
 # KokoroChat-M³
 
@@ -122,11 +122,12 @@ If you have any questions, please open an [issue on GitHub](https://github.com/Z
 If you use this dataset, please cite our paper and KokoroChat, from which our role-play scenarios are drawn:
 
 ```bibtex
-@article{qi2027kokorochatm3,
+@article{qi2026kokorochatm3,
   title   = {{KokoroChat-M$^3$}: A Multimodal, Multi-Session {J}apanese Role-Playing Counseling Dataset with Moment-Level Client Feedback},
   author  = {Qi, Zhiyang and Toriumi, Fujio and Inaba, Michimasa},
-  journal = {arXiv preprint arXiv:XXXX.XXXXX},
-  year    = {2027}
+  journal = {arXiv preprint arXiv:2612.37320},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2612.37320}
 }
 
 @inproceedings{qi-etal-2025-kokorochat,

@@ -11,7 +11,7 @@
 [![Data Use Agreement](https://img.shields.io/badge/License-Data%20Use%20Agreement-lightgrey.svg)](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video/blob/main/LICENSE.md)
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/ZhiyangQi/KokoroChat-M3)
 [![Hugging Face Dataset](https://img.shields.io/badge/HuggingFace🤗-Dataset-ffcc66)](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3)
-[![arXiv](https://img.shields.io/badge/arXiv-Coming%20Soon-b31b1b)](#citation)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.37320-b31b1b)](https://arxiv.org/abs/2612.37320)
 
 # KokoroChat-M³（映像・音声）
 
@@ -87,11 +87,12 @@ snapshot_download("ZhiyangQi/KokoroChat-M3-Video", repo_type="dataset", allow_pa
 本データを利用する場合は、本論文と、ロールプレイのシナリオの元になった KokoroChat を引用してください。
 
 ```bibtex
-@article{qi2027kokorochatm3,
+@article{qi2026kokorochatm3,
   title   = {{KokoroChat-M$^3$}: A Multimodal, Multi-Session {J}apanese Role-Playing Counseling Dataset with Moment-Level Client Feedback},
   author  = {Qi, Zhiyang and Toriumi, Fujio and Inaba, Michimasa},
-  journal = {arXiv preprint arXiv:XXXX.XXXXX},
-  year    = {2027}
+  journal = {arXiv preprint arXiv:2612.37320},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2612.37320}
 }
 
 @inproceedings{qi-etal-2025-kokorochat,
