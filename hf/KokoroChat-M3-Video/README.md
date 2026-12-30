@@ -18,7 +18,7 @@ tags:
 - audio
 - japanese
 extra_gated_heading: "Request access to KokoroChat-M³ (Audio and Video) / 映像・音声データの利用申請"
-extra_gated_description: "Requests are reviewed manually by the authors. Please use your institutional email address. / 申請は著者が個別に審査します。所属機関のメールアドレスをご記入ください。"
+extra_gated_description: "Requests are reviewed manually by the authors. Please fill in every field carefully and accurately, and use your institutional email address. If we cannot verify your identity and affiliation from the information you provide, we will reject the request. Note that Hugging Face does not allow a rejected account to request access again. / 申請は著者が個別に審査します。各項目を正確にご記入いただき、メールアドレスは所属機関のものをご使用ください。記入内容からご本人と所属を確認できない場合は、申請をお断りします。Hugging Face の仕様上、却下されたアカウントから再度申請することはできませんので、ご注意ください。"
 extra_gated_prompt: |-
   The video and audio recordings contain the faces and voices of the participants. Access is granted under the [KokoroChat-M³ Audio and Video Data Use Agreement](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video/blob/main/LICENSE.md). In short: (1) non-commercial academic research only (researchers at companies may also apply); (2) no attempt to identify any participant; (3) no sharing of the recordings with anyone other than the team members named in your request (processing them with commercial AI APIs is allowed); (4) derived data and trained models may be published under non-commercial terms, except excerpts of the recordings (images, frames, audio clips), face or speaker embeddings, and features from which a voice can be reconstructed; models that generate speech or video, and what they generate, may be published if they cannot reproduce a specific participant's voice or face; nothing that could substitute for the recordings (such as frame-level features or re-generated versions of all or most sessions) may be published; (5) no publication of images, frames, or audio clips in which a participant could be recognized; (6) cite the KokoroChat-M³ and KokoroChat papers in any publication, and in the documentation of any data, models, or code you release that were made with the data.
 
@@ -116,7 +116,7 @@ snapshot_download("ZhiyangQi/KokoroChat-M3-Video", repo_type="dataset", allow_pa
 
 Because the recordings contain the participants' faces and voices, this part of the dataset is available **on application only**:
 
-1. Sign in to Hugging Face and fill in the access request form on this page. List all team members who will use the data; they do not need to apply separately.
+1. Sign in to Hugging Face and fill in the access request form on this page. Please fill in every field carefully and accurately, and use your institutional email address: if we cannot verify your identity and affiliation from the form, we will reject the request, and Hugging Face does not allow a rejected account to request access again. List all team members who will use the data; they do not need to apply separately.
 2. The authors review each request manually.
 3. Once approved, you can download the files with `huggingface_hub` or `datasets` using your own access token.
 

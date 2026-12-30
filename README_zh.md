@@ -65,7 +65,7 @@ KokoroChat-M³ 是一个日语心理咨询数据集，会话通过在线视频�
 | 转录文本（逐字版、清理版）及翻译、时刻评分、问卷、会话回顾、场景、参与者属性 | [🤗 ZhiyangQi/KokoroChat-M3](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3)，或本 GitHub 仓库的 [`hf/KokoroChat-M3/`](hf/KokoroChat-M3/) | 公开（已去除可识别个人身份的信息） |
 | 视频和音频 | [🤗 ZhiyangQi/KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video) | 需申请 |
 
-如需使用视频和音频，请登录 Hugging Face，在 [KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video) 页面提交使用申请表。作者会逐一审核申请，并依据数据使用协议提供数据。
+如需使用视频和音频，请登录 Hugging Face，在 [KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video) 页面提交使用申请表。作者会逐一审核申请，并依据数据使用协议提供数据。请使用所在机构的邮箱认真填写申请表；无法确认身份和所属机构的申请将被拒绝。
 
 ### 本仓库的内容
 

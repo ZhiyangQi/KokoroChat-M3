@@ -66,7 +66,7 @@ snapshot_download("ZhiyangQi/KokoroChat-M3-Video", repo_type="dataset", allow_pa
 
 由于录像中包含参与者的面部和声音，这部分数据**仅通过申请提供**：
 
-1. 登录 Hugging Face，填写[数据页面](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video)上的使用申请表。请列出所有会使用数据的团队成员，列出的成员无需单独申请。
+1. 登录 Hugging Face，填写[数据页面](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video)上的使用申请表。请认真、准确地填写各项内容，并使用所在机构的邮箱。如果无法根据所填信息确认您的身份和所属机构，我们将拒绝申请；另外，Hugging Face 不允许被拒绝的账号再次申请。请列出所有会使用数据的团队成员，列出的成员无需单独申请。
 2. 作者会逐一人工审核申请。
 3. 申请通过后，即可使用您自己的访问令牌，通过 `huggingface_hub` 或 `datasets` 下载文件。
 

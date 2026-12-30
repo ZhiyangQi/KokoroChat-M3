@@ -65,7 +65,7 @@ The dataset is distributed on Hugging Face 🤗 in two repositories:
 | Transcripts (verbatim and cleaned) and translations, moment-level ratings, questionnaires, session recaps, scenarios, participant attributes | [🤗 ZhiyangQi/KokoroChat-M3](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3), or [`hf/KokoroChat-M3/`](hf/KokoroChat-M3/) in this GitHub repository | Open (de-identified) |
 | Video and audio | [🤗 ZhiyangQi/KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video) | On application |
 
-To use the video and audio, sign in to Hugging Face and submit the access request form on the [KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video) page. The authors review each request, and the data are provided under a data use agreement.
+To use the video and audio, sign in to Hugging Face and submit the access request form on the [KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video) page. The authors review each request, and the data are provided under a data use agreement. Please fill in the form carefully, using your institutional email address; requests whose identity and affiliation we cannot verify will be rejected.
 
 ### This repository
 
