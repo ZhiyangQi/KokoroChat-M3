@@ -65,7 +65,7 @@ KokoroChat-M³ は、オンラインのビデオ通話で行った日本語の�
 | 書き起こし（逐語版・ケバ取り版）と翻訳、時点ごとの評価、アンケート、前回のふりかえり、シナリオ、参加者の属性 | [🤗 ZhiyangQi/KokoroChat-M3](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3)、または本 GitHub リポジトリの [`hf/KokoroChat-M3/`](hf/KokoroChat-M3/) | 自由に利用可（個人を特定し得る情報を除去済み） |
 | 映像・音声 | [🤗 ZhiyangQi/KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video) | 申請制 |
 
-映像・音声を利用するには、Hugging Face にサインインし、[KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video) のページにある利用申請フォームを送信してください。著者が申請を1件ずつ審査し、データ利用規約に基づいて提供します。フォームは所属機関のメールアドレスを使って正確にご記入ください。ご本人と所属を確認できない申請はお断りします。
+映像・音声を利用するには、Hugging Face にサインインし、[KokoroChat-M3-Video](https://huggingface.co/datasets/ZhiyangQi/KokoroChat-M3-Video) のページにある利用申請フォームを送信してください。著者が申請を1件ずつ審査し、データ利用規約に基づいて提供します。フォームは所属機関のメールアドレスを使って正確にご記入ください。ご本人と所属を確認できない申請はお断りします。記入内容の誤りにより却下された場合は、Hugging Face のユーザー名を添えて、第一著者（qizhiyang1@gmail.com）までメールでご連絡ください。
 
 ### 本リポジトリの内容
 
